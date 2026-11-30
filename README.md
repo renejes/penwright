@@ -7,7 +7,7 @@
 A WYSIWYG editor for [Typst](https://typst.app) documents — on the Mac, and for writing on the iPad.
 From academic theses to design-grade magazines, brochures and reports.
 
-![version](https://img.shields.io/badge/version-0.21.2-3b6ea5)
+![version](https://img.shields.io/badge/version-0.21.3-3b6ea5)
 ![platform](https://img.shields.io/badge/macOS-Apple%20Silicon-111111?logo=apple)
 ![iPad](https://img.shields.io/badge/iPad-writing%20host-111111?logo=apple)
 ![license](https://img.shields.io/badge/license-PolyForm%20Strict%201.0.0-3fa45b)
@@ -182,8 +182,8 @@ The in-app User Guide is `documentation/handbook.md` (English) and
 
 ## Status
 
-Pre-release **0.21.2**. macOS / Apple Silicon (`Penwright-0.21.2-arm64.dmg`), Developer-ID signed, not notarized. First launch may need
-Finder → right-click → Open. A loose note (Typst or Markdown) can be created without entering the manuscript, and the context-summarize control is an icon. Grok 4.7 in the in-app chat takes context, thinking effort, and Fast from the model menu.
+Pre-release **0.21.3**. macOS / Apple Silicon (`Penwright-0.21.3-arm64.dmg`), Developer-ID signed, not notarized. First launch may need
+Finder → right-click → Open. A streamed reply stays one message. A loose note (Typst or Markdown) can be created without entering the manuscript, and the context-summarize control is an icon. Grok 4.7 in the in-app chat takes context, thinking effort, and Fast from the model menu.
 
 The iPad writing host installed on the paired **iPad Air 11** is still **0.21.0** (development
 profile, not the App Store). Same editor and orange suite. Chat, Typst and the draft tree
