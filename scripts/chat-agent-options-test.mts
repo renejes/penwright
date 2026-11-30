@@ -23,6 +23,7 @@ import {
 import {
   activityHeadline,
   applyTurnStatus,
+  applyTurnAssistantText,
   applyTurnSummary,
   applyTurnThinking,
   applyTurnTool,
@@ -289,12 +290,25 @@ if (act?.kind === 'activity') {
   assert.equal(liveWorkLabel(act, labels), 'Thinks');
 }
 
+const tokens = groupChatLog([
+  { kind: 'text', text: 'Hal' },
+  { kind: 'text', text: 'lo' },
+]);
+assert.deepEqual(tokens, [{ kind: 'text', text: 'Hallo' }]);
+
 const split = groupChatLog([
   { kind: 'tool', id: '1', name: 'a', status: 'completed' },
   { kind: 'text', text: 'Zwischenstand' },
   { kind: 'tool', id: '2', name: 'b', status: 'completed' },
 ]);
 assert.deepEqual(split.map(g => g.kind), ['activity', 'text', 'activity']);
+
+const tokenTurn: ChatTurn = { id: 'tok', role: 'assistant', text: '', log: [] };
+for (const piece of ['Hal', 'lo']) applyTurnAssistantText(tokenTurn, piece, 'delta');
+applyTurnStatus(tokenTurn, 'RUNNING');
+applyTurnAssistantText(tokenTurn, '!', 'delta');
+assert.equal(tokenTurn.text, 'Hallo!');
+assert.deepEqual(tokenTurn.log?.filter(i => i.kind === 'text'), [{ kind: 'text', text: 'Hallo!' }]);
 
 const liveTurn: ChatTurn = { id: 'a2', role: 'assistant', text: '', log: [] };
 applyTurnThinking(liveTurn, 'plan');

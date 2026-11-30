@@ -1,9 +1,10 @@
 /**
  * Merge one streamed assistant/thinking chunk into the text shown so far.
  *
- * Cursor's `run.stream()` yields `assistant` events whose `text` is sometimes
- * a growing snapshot and sometimes a delta. Replacing blindly left only the
- * last few characters ("fen?", "st etwas."). This accepts both shapes.
+ * `onDelta` yields `text-delta`. `run.stream()` wraps that same piece as an
+ * `assistant` message whose text is only the piece, not the finished answer.
+ * The SDK appends consecutive pieces to one message and starts another only
+ * after a tool or a thinking step. A token must not become its own bubble.
  */
 
 import type { ChatLogItem, ChatTurn } from './chatTypes';
@@ -103,14 +104,27 @@ export function applyTurnThinking(turn: ChatTurn, text: string): void {
   else log.push({ kind: 'thinking', text });
 }
 
+/** Tool and thinking end the open answer. A status line does not. */
+function openTextIndex(log: ChatLogItem[]): number {
+  for (let i = log.length - 1; i >= 0; i--) {
+    const item = log[i];
+    if (!item) continue;
+    if (item.kind === 'text') return i;
+    if (item.kind === 'tool' || item.kind === 'thinking' || item.kind === 'summary') return -1;
+  }
+  return -1;
+}
+
 export function applyTurnAssistantText(turn: ChatTurn, text: string, mode: 'delta' | 'snapshot'): void {
+  if (!text) return;
   if (mode === 'snapshot') turn.text = text;
-  else turn.text = mergeStreamText(turn.text, text);
+  else turn.text += text;
   const log = ensureLog(turn);
-  const last = log[log.length - 1];
-  if (last?.kind === 'text') {
-    last.text = mode === 'snapshot' ? text : mergeStreamText(last.text, text);
-  } else if (text) {
+  const open = openTextIndex(log);
+  if (open >= 0) {
+    const item = log[open];
+    if (item?.kind === 'text') item.text = mode === 'snapshot' ? text : item.text + text;
+  } else {
     log.push({ kind: 'text', text });
   }
 }
@@ -202,7 +216,11 @@ export function groupChatLog(log: ChatLogItem[]): DisplayChatItem[] {
     }
     flush();
     if (item.kind === 'text') {
-      if (item.text) out.push({ kind: 'text', text: item.text });
+      if (!item.text) continue;
+      const prev = out[out.length - 1];
+      if (prev?.kind === 'text') {
+        prev.text = item.text.startsWith(prev.text) ? item.text : prev.text + item.text;
+      } else out.push({ kind: 'text', text: item.text });
       continue;
     }
     out.push({ kind: 'summary', phase: item.phase, fallback: item.fallback });

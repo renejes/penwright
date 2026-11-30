@@ -808,11 +808,12 @@ async function pumpRun(
   try {
     for await (const msg of run.stream()) {
       if (msg.type === 'assistant') {
+        // Each stream message is one text-delta, not a finished answer.
         if (seen.text) continue;
         const chunk = assistantText(msg);
         if (chunk && turn) {
           applyTurnAssistantText(turn, chunk, 'delta');
-          emitSoon({ kind: 'assistant', text: turn.text });
+          emitSoon({ kind: 'assistant-delta', text: chunk });
         }
       } else if (msg.type === 'thinking') {
         if (seen.thinking) continue;
