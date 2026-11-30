@@ -11,7 +11,6 @@
     isFastParam,
     isThinkingParam,
     normalizeChatModel,
-    modelAcceptsParams,
     paramsForModel,
     paramValue,
     sameChatParams,
@@ -808,9 +807,7 @@
                   </select>
                 </label>
               {/if}
-              {#if selectedModel && !modelAcceptsParams(selectedModel.id)}
-                <p class="chat-menu-usage">{t().chat.modelParamsIgnored}</p>
-              {:else if selectedModel}
+              {#if selectedModel}
                 {#each selectedModel.parameters as p (p.id)}
                   {#if p.values.length > 0}
                     <label class="chat-menu-field">

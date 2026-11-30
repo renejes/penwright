@@ -43,7 +43,6 @@ export const chat = {
   thinks: 'Thinking',
   cogitating: 'Cogitating',
   composing: 'Composing',
-  modelParamsIgnored: 'This model only starts when no parameters are sent. Fast and context stay at Cursor’s own default.',
   exploring: (name: string): string => (name ? `Exploring · ${name}` : 'Exploring'),
   mcpCallOne: '1 MCP call',
   mcpCallMany: (n: number): string => `${n} MCP calls`,

@@ -63,17 +63,6 @@ export function paramValue(params: ChatModelParam[], id: string, fallback: strin
   return params.find(p => p.id === id)?.value ?? fallback;
 }
 
-/**
- * Grok 4.7 lists context, reasoning and fast variants, but the registry
- * rejects every one of them ("Invalid parameters"). The same model answers
- * when the request carries only the id. Measured 2026-09-24.
- */
-const MODEL_IDS_WITHOUT_PARAMS = new Set(['grok-4.7']);
-
-export function modelAcceptsParams(modelId: string): boolean {
-  return !MODEL_IDS_WITHOUT_PARAMS.has(modelId);
-}
-
 export function sameChatParams(a: ChatModelParam[], b: ChatModelParam[]): boolean {
   if (a.length !== b.length) return false;
   const map = new Map(b.map(p => [p.id, p.value]));
@@ -88,7 +77,7 @@ export function sameChatParams(a: ChatModelParam[], b: ChatModelParam[]): boolea
  * default variant.
  */
 export function paramsForModel(model: ChatModelInfo | undefined, requested: ChatModelParam[]): ChatModelParam[] {
-  if (!model || !modelAcceptsParams(model.id)) return [];
+  if (!model) return [];
   const allowed = new Map(model.parameters.map(p => [p.id, new Set(p.values.map(v => v.value))]));
   const known = (p: ChatModelParam): boolean => {
     const values = allowed.get(p.id);

@@ -44,7 +44,6 @@ export const chat: ChatMessages = {
   thinks: 'Denkt',
   cogitating: 'Grübelt',
   composing: 'Formuliert',
-  modelParamsIgnored: 'Dieses Modell startet nur ohne Parameter. Fast und Kontext bleiben bei der Vorgabe von Cursor.',
   exploring: (name: string): string => (name ? `Erkundet · ${name}` : 'Erkundet'),
   mcpCallOne: '1 MCP-Aufruf',
   mcpCallMany: (n: number): string => `${n} MCP-Aufrufe`,

@@ -7,7 +7,7 @@
 A WYSIWYG editor for [Typst](https://typst.app) documents — on the Mac, and for writing on the iPad.
 From academic theses to design-grade magazines, brochures and reports.
 
-![version](https://img.shields.io/badge/version-0.21.0-3b6ea5)
+![version](https://img.shields.io/badge/version-0.21.1-3b6ea5)
 ![platform](https://img.shields.io/badge/macOS-Apple%20Silicon-111111?logo=apple)
 ![iPad](https://img.shields.io/badge/iPad-writing%20host-111111?logo=apple)
 ![license](https://img.shields.io/badge/license-PolyForm%20Strict%201.0.0-3fa45b)
@@ -182,16 +182,13 @@ The in-app User Guide is `documentation/handbook.md` (English) and
 
 ## Status
 
-Pre-release **0.21.0**. macOS / Apple Silicon was packaged on 2026-11-26
-(`Penwright-0.21.0-arm64.dmg`), Developer-ID signed, not notarized. First launch may need
-Finder → right-click → Open.
+Pre-release **0.21.1**. macOS / Apple Silicon (`Penwright-0.21.1-arm64.dmg`), Developer-ID signed, not notarized. First launch may need
+Finder → right-click → Open. Grok 4.7 in the in-app chat takes context, thinking effort, and Fast from the model menu.
 
-The iPad writing host **0.21.0** is installed on the paired **iPad Air 11** (development
+The iPad writing host installed on the paired **iPad Air 11** is still **0.21.0** (development
 profile, not the App Store). Same editor and orange suite. Chat, Typst and the draft tree
 stay on the Mac. The first launch may ask you to trust the developer under Settings →
 General → VPN & Device Management. Windows is scaffolded (unverified on a real device).
-
-Next working session: the in-app agent in apROPos.
 
 ## License
 

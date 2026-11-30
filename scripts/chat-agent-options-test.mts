@@ -171,7 +171,11 @@ assert.deepEqual(paramsForModel(normalizeChatModel({
   id: 'grok-4.7',
   parameters: grok.parameters,
   variants: grok.variants,
-}), grokParams), []);
+}), grokParams), [
+  { id: 'context', value: '500k' },
+  { id: 'reasoning_effort', value: 'medium' },
+  { id: 'fast', value: 'false' },
+]);
 const opusWithVariant = normalizeChatModel({
   id: 'claude-opus-5-5',
   parameters: opus.parameters,
