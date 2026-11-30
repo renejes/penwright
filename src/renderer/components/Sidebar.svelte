@@ -2,8 +2,9 @@
   import { onMount, onDestroy } from 'svelte';
   import { t } from '@shared/i18n/store.svelte';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
-  import FolderPlus from '@lucide/svelte/icons/folder-plus';
-  import Upload from '@lucide/svelte/icons/upload';
+import FolderPlus from '@lucide/svelte/icons/folder-plus';
+import FilePlus from '@lucide/svelte/icons/file-plus';
+import Upload from '@lucide/svelte/icons/upload';
 
   let {
     onFileOpen,
@@ -122,6 +123,42 @@
     newFolderName = '';
   }
 
+  let showNewFile = $state(false);
+  let newFileKind = $state<'typ' | 'md'>('md');
+  let newFileName = $state('');
+  let newFileInputEl: HTMLInputElement | undefined = $state();
+
+  function newFileAction() {
+    showNewFile = true;
+    showNewFolderInput = false;
+    newFileName = '';
+    setTimeout(() => newFileInputEl?.focus(), 0);
+  }
+
+  async function submitNewFile() {
+    const name = newFileName.trim();
+    if (!name) {
+      showNewFile = false;
+      return;
+    }
+    const result = await api.invoke('project:newFile', { kind: newFileKind, name }) as { ok: boolean; path?: string; error?: string };
+    if (!result.ok || !result.path) {
+      alert(result.error ?? t().sidebar.createFileFailed);
+      return;
+    }
+    showNewFile = false;
+    newFileName = '';
+    const notesDir = result.path.includes('/') ? result.path.slice(0, result.path.lastIndexOf('/')) : 'notes';
+    expandedDirs = new Set([...expandedDirs, notesDir]);
+    await loadTree();
+    onFileOpen(result.path);
+  }
+
+  function cancelNewFile() {
+    showNewFile = false;
+    newFileName = '';
+  }
+
   async function addAssetAction() {
     const result = await api.invoke('project:addAssets') as { added: string[]; error?: string };
     if (result.error) alert(result.error);
@@ -154,12 +191,37 @@
       <button class="action-btn" onclick={newFolderAction} title={t().sidebar.newFolder} aria-label={t().sidebar.newFolder}>
         <FolderPlus size={14} strokeWidth={1.75} />
       </button>
+      <button class="action-btn" onclick={newFileAction} title={t().sidebar.newFile} aria-label={t().sidebar.newFile}>
+        <FilePlus size={14} strokeWidth={1.75} />
+      </button>
       <button class="action-btn" onclick={addAssetAction} title={t().sidebar.addAsset} aria-label={t().sidebar.addAsset}>
         <Upload size={14} strokeWidth={1.75} />
       </button>
     </div>
   {/if}
 
+  {#if showNewFile}
+    <div class="new-folder-row new-file-row">
+      <button type="button" class="kind-btn" class:active={newFileKind === 'typ'} onclick={() => { newFileKind = 'typ'; }}>{t().sidebar.newFileTypst}</button>
+      <button type="button" class="kind-btn" class:active={newFileKind === 'md'} onclick={() => { newFileKind = 'md'; }}>{t().sidebar.newFileMarkdown}</button>
+      <input
+        bind:this={newFileInputEl}
+        bind:value={newFileName}
+        class="new-folder-input"
+        type="text"
+        placeholder={t().sidebar.newFileNamePlaceholder}
+        onkeydown={(e) => {
+          if (e.key === 'Enter') submitNewFile();
+          else if (e.key === 'Escape') cancelNewFile();
+        }}
+        onblur={(e) => {
+          const next = e.relatedTarget as HTMLElement | null;
+          if (next?.classList.contains('kind-btn')) return;
+          submitNewFile();
+        }}
+      />
+    </div>
+  {/if}
   {#if showNewFolderInput}
     <div class="new-folder-row">
       <span class="new-folder-icon">▸</span>
@@ -365,6 +427,7 @@
   }
   .new-folder-input {
     flex: 1;
+    min-width: 0;
     border: 1px solid var(--accent);
     border-radius: 4px;
     padding: 3px 6px;
@@ -373,5 +436,21 @@
     outline: none;
     background: #fff;
     color: #222;
+  }
+  .new-file-row { flex-wrap: wrap; }
+  .kind-btn {
+    border: 1px solid #e5e5e5;
+    background: #fff;
+    border-radius: 6px;
+    padding: 2px 8px;
+    font: inherit;
+    font-size: 11px;
+    cursor: pointer;
+    color: #555;
+  }
+  .kind-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 600;
   }
 </style>

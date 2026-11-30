@@ -24,7 +24,7 @@ function isPathWithinProject(filePath: string): boolean {
   return isPathWithin(filePath, projectRoot);
 }
 import { handleRequestCitations, getExportableSections, runFilteredExport, runWebExport, preflightPrintImages, type ExportConfig } from './importExport';
-import { handleCreateProject, handlePickImage, handleDropImage, handleDropImagePath, handleRequestSettings, handleUpdateSettings, readDirTree, openProject, openSampleProject, handleNewFolder, handleAddAssets, pickAssetPath } from './projectManager';
+import { handleCreateProject, handlePickImage, handleDropImage, handleDropImagePath, handleRequestSettings, handleUpdateSettings, readDirTree, openProject, openSampleProject, handleNewFolder, handleNewLooseFile, handleAddAssets, pickAssetPath } from './projectManager';
 import { buildGallery, createFromPreset, saveProjectAsPreset, deleteUserPreset, listPresetStyles, getPresetStyle, renderPresetPreview } from './presetManager';
 import {
   getPanelState,
@@ -1479,6 +1479,10 @@ export function setupIPC(): void {
 
   ipcMain.handle('project:newFolder', async (_event, args: { parentRelPath?: string; name: string }) => {
     return handleNewFolder(args.parentRelPath ?? '', args.name);
+  });
+
+  ipcMain.handle('project:newFile', async (_event, args: { kind?: string; name?: string }) => {
+    return handleNewLooseFile(args?.kind === 'typ' ? 'typ' : 'md', String(args?.name ?? ''));
   });
 
   ipcMain.handle('project:addAssets', async () => {

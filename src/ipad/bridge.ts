@@ -154,6 +154,11 @@ export class IpadHost {
         const name = (args[0] as { name?: string } | undefined)?.name ?? '';
         return this.project?.mkdir(name) ?? { ok: false, error: MAC_ONLY_HINT };
       }
+      case 'project:newFile': {
+        const input = (args[0] as { kind?: string; name?: string } | undefined) ?? {};
+        const kind = input.kind === 'typ' ? 'typ' : 'md';
+        return this.project?.createLooseFile(kind, String(input.name ?? '')) ?? { ok: false, error: MAC_ONLY_HINT };
+      }
       case 'includes:add':
         return this.project?.addChapter() ?? { ok: false, error: 'Kein Projekt geöffnet.' };
       case 'includes:validate':

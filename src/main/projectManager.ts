@@ -15,6 +15,7 @@ import { noteDiskContent } from '../shared/fileWrite';
 import { scaffoldProject, ensureStyleFiles, ensureSkills } from '../shared/projectScaffold';
 import { adoptEasyWritingProject, isEasyWritingProject } from '../shared/easyWriting';
 import { placeAsset, placeAssetFromPath, assetPathFrom, isInsideProject } from '../shared/assetPlacement';
+import { planLooseFile } from '../shared/looseFile';
 import { generateStyleTypst } from '../shared/styleParser';
 import { DEFAULT_PROJECT_STYLE, sanitizeProjectStyle } from '../shared/styleTypes';
 import { TYPST_SKILL, PENWRIGHT_SKILL, RESEARCH_SKILL, WRITING_STYLE_SKILL, DESIGN_SKILL } from '../shared/skillTemplates';
@@ -444,6 +445,34 @@ export async function handleNewFolder(parentRelPath: string, name: string): Prom
     fs.mkdirSync(targetAbs, { recursive: true });
     appState.mainWindow?.webContents.send('penwright', { type: 'filetreeChanged' });
     return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/**
+ * A Typst or Markdown file under notes/. Not an #include, not an asset copy.
+ */
+export function handleNewLooseFile(
+  kind: 'typ' | 'md',
+  name: string,
+): { ok: boolean; path?: string; error?: string } {
+  const md = resolveDict(getLocale()).mainDialogs;
+  if (!appState.projectDir) return { ok: false, error: md.noProjectOpen };
+  const plan = planLooseFile(kind, name, (rel) => fs.existsSync(path.join(appState.projectDir!, rel)));
+  if (!plan.ok) {
+    return { ok: false, error: plan.reason === 'empty' ? md.folderNameEmpty : md.folderNameInvalid };
+  }
+  const abs = path.join(appState.projectDir, plan.rel);
+  if (!isPathWithin(abs, appState.projectDir)) {
+    return { ok: false, error: md.folderOutside };
+  }
+  try {
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, plan.content, 'utf-8');
+    noteDiskContent(abs, plan.content);
+    appState.mainWindow?.webContents.send('penwright', { type: 'filetreeChanged' });
+    return { ok: true, path: abs };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }

@@ -74,6 +74,7 @@ const INVOKE_CHANNELS = [
   'preset:preview',
   'project:close',
   'project:newFolder',
+  'project:newFile',
   'project:addAssets',
   'export:getSections',
   'export:run',

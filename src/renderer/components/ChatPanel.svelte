@@ -849,7 +849,18 @@
           <button type="button" class="chat-primary" onclick={() => void cancel()}>{t().chat.cancel}</button>
         {:else}
           <button type="button" class="chat-primary" onclick={() => void send()} disabled={!canSend}>{t().chat.send}</button>
-          <button type="button" class="chat-attach" onclick={() => void summarize()}>{t().chat.contextSummarize}</button>
+          <button
+            type="button"
+            class="chat-attach"
+            title={t().chat.contextSummarize}
+            aria-label={t().chat.contextSummarize}
+            onclick={() => void summarize()}
+          >
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M3 4.5h10M3 8h10M3 11.5h6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              <path d="M11.2 10.2 13.5 12.5 11.2 14.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
         {/if}
       </div>
     </div>
@@ -1120,13 +1131,19 @@
     background: #fff;
     border-radius: 6px;
     width: 28px;
+    min-width: 28px;
     height: 28px;
     padding: 0;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     font: inherit;
     font-size: 18px;
     line-height: 1;
     cursor: pointer;
     color: #444;
+    overflow: hidden;
   }
   .chat-attach:hover { border-color: var(--accent); color: var(--accent); }
   .chat-question {

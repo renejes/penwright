@@ -7,6 +7,7 @@
  */
 
 import { parseBibFile } from '../shared/bibParser';
+import { planLooseFile, type LooseFileKind } from '../shared/looseFile';
 import { refTypeFromLabel } from '../shared/refLabels';
 import {
   sourceOfVersion,
@@ -365,6 +366,26 @@ export class IpadProject {
     await this.fs.mkdir(clean);
     this.emit({ type: 'filetreeChanged' });
     return { ok: true };
+  }
+
+  async createLooseFile(kind: LooseFileKind, name: string): Promise<{ ok: boolean; path?: string; error?: string }> {
+    const blocked = new Set<string>();
+    let plan = planLooseFile(kind, name, (rel) => blocked.has(rel));
+    if (!plan.ok) return { ok: false, error: plan.reason === 'empty' ? 'Name fehlt.' : 'Name ungültig.' };
+    let guard = 0;
+    while (await this.fs.exists(plan.rel)) {
+      blocked.add(plan.rel);
+      plan = planLooseFile(kind, name, (rel) => blocked.has(rel));
+      if (!plan.ok || ++guard > 100) return { ok: false, error: 'Name ungültig.' };
+    }
+    try {
+      await this.fs.mkdir('notes');
+    } catch {
+      /* the folder is already there */
+    }
+    await this.fs.writeText(plan.rel, plan.content);
+    this.emit({ type: 'filetreeChanged' });
+    return { ok: true, path: plan.rel };
   }
 
   async placeImage(fileName: string, data: Uint8Array): Promise<string | null> {
