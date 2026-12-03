@@ -80,8 +80,12 @@ Chapter files contain only body content — no preamble. \`apply-style\`'s set/s
 | Numbered list | \`+ item\` |
 | Blockquote | \`#quote[text]\` |
 | Page break | \`#pagebreak()\` |
+| Term list | \`/ Begriff: Erklärung\` |
+| Font and size | \`#text(font: "Libertinus Serif", size: 14pt)[Satz]\` |
 
 Headings, lists, and paragraphs are separated by blank lines.
+
+A \`//\` or \`/* … */\` in a sentence stays in the sentence — the editor marks it, it does not become a code box. A block that is only a comment stays a note. Font and size belong in \`#text(font: …, size: …)[…]\`, which the editor shows as character formatting. Do not wrap that sentence in a raw block. \`weight\`, \`tracking\` and font features are not character formatting; leave those calls as they are.
 
 ## Math
 
@@ -174,6 +178,16 @@ This finding aligns with @chen2021codex.
 
 #bibliography("references.bib", style: "apa")
 ~~~
+
+A page is \`@chen2021codex[S. 12]\`. Typst 0.15 has no \`@\` shorthand for the other citation forms, so those are \`#cite\` — and that is the spelling \`penwright_insert_reference\` writes, which the editor shows as a badge rather than a code box:
+
+~~~typst
+#cite(<chen2021codex>, form: "prose", supplement: [S. 12])
+(#cite(<chen2021codex>, form: "year"))
+#cite(<chen2021codex>, form: "author")
+~~~
+
+\`prose\` is the name in the sentence, \`year\` only the year, \`author\` only the name. Do not invent another \`#cite\` shape (\`style:\`, \`form: "full"\`, a trailing content block): the editor cannot turn those into a badge. Prefer the tool over typing the call.
 
 Available styles: \`apa\`, \`deutsche-gesellschaft-für-psychologie\` (DGPs, German psychology), \`chicago-author-date\`, \`ieee\`, \`mla\`, ~80 others — see Typst's CSL list.
 
@@ -622,7 +636,7 @@ User pastes a list of references they want cited:
 1. \`penwright_ensure_bibliography\` — creates \`references.bib\` and \`#bibliography\` directive if missing
 2. For each entry the user provided: \`penwright_add_citation({ entry: "<full BibTeX block>" })\` — Penwright parses + validates + appends
 3. After all citations are in: \`penwright_get_citations\` — verify the citekeys Penwright assigned
-4. For each citekey the user wants in a specific spot: \`penwright_search_project\` to find the anchor text, then NO insert tool needed — citations are typed inline as \`@citekey\` (use \`penwright_update_document\` to splice; cross-references via labels DO need \`penwright_insert_reference\` but raw \`@\` citations are plain text)
+4. For each citekey the user wants in a specific spot: \`penwright_insert_reference\`. Pass \`page\` as digits (\`510\`, \`196-197\`) and \`form\` when the sentence needs it: \`prose\` (the name in the sentence), \`year\` (only the year), \`author\` (only the name). Omit \`form\` for the parenthetical \`@key\` / \`@key[S. n]\`. The tool writes the spelling the editor keeps as a badge. Do not hand-write \`#cite(...)\`. Cross-references use the same tool with a label and without page or form.
 5. For each source the user has a PDF for: \`penwright_find_source_for_citation({ citekey })\` to confirm the user dropped the file in \`sources/\` correctly
 6. \`penwright_compile\` — Typst will resolve all \`@citekey\` references against \`references.bib\`
 
@@ -869,7 +883,7 @@ Read your sentence WITHOUT the citation. If it makes a coherent claim, the citat
 ❌ Chen et al. (2021) state that codex models work. (citation is the subject)
 ✅ Codex-style models close the gap on standard benchmarks @chen2021codex. (claim first, citation supports)
 
-Penwright-specific: prefer the badge form \`@chen2021codex\` over prose-form \`(Chen et al., 2021)\` — Typst handles author/year formatting at compile time depending on the chosen \`#bibliography(style: ...)\`.
+Penwright-specific: a parenthetical citation is the badge \`@chen2021codex\` or \`@chen2021codex[S. 12]\`. A name in the sentence is \`form: "prose"\` on \`penwright_insert_reference\`, a bare year is \`form: "year"\`, a bare name is \`form: "author"\`. Do not type \`(Chen et al., 2021)\` as ordinary prose, and do not hand-write \`#cite\`. Typst still formats the name from the bibliography.
 
 ### C4. Lists Used Right
 
@@ -945,7 +959,7 @@ This applies to German Zitate just as strictly. \`„nach Vossen sei der Effekt 
 
 ### D5. Verify Page Numbers
 
-Typst supports \`@chen2021codex[p. 42]\`. If you cite a specific page, **you must have looked at that page**. Don't approximate. If you don't have the page, drop the page reference (\`@chen2021codex\` alone) and add a Penwright comment "find page" so it isn't forgotten.
+A page is \`penwright_insert_reference\` with \`page: "42"\`, which writes \`@key[S. 42]\`. If you cite a specific page, **you must have looked at that page**. Don't approximate. If you don't have the page, omit \`page\` and add a Penwright comment "find page" so it isn't forgotten. Do not hand-write \`#cite\`.
 
 The same goes for line numbers in code citations or specific clause references in legal documents.
 
@@ -1062,7 +1076,7 @@ For each source you'll cite:
 
 ### What the papers say
 
-\`penwright_search_sources\` searches every paper in the project's \`.bib\` files (\`references.bib\`, \`zotero.bib\`), whether or not the manuscript cites it yet. Pass words that occur in the papers (translate the question yourself: an English PDF will not contain „Selbstwirksamkeit“). Then \`penwright_read_source\` for the page a hit names. If an \`apropos-dossier.md\` file exists in the project root, read it with \`penwright_read_file\` for human-verified claims, quotes, page locators, and taboos from apROPos. In the document, cite \`@key[S. n]\`. If the search returns no hits, these sources do not support the claim — do not invent a paper.
+\`penwright_search_sources\` searches every paper in the project's \`.bib\` files (\`references.bib\`, \`zotero.bib\`), whether or not the manuscript cites it yet. Pass words that occur in the papers (translate the question yourself: an English PDF will not contain „Selbstwirksamkeit“). Then \`penwright_read_source\` for the page a hit names. If an \`apropos-dossier.md\` file exists in the project root, read it with \`penwright_read_file\` for human-verified claims, quotes, page locators, and taboos from apROPos. In the document, cite with \`penwright_insert_reference\`: \`page\` as digits, and \`form\` \`prose\`, \`year\` or \`author\` when the sentence needs the name or only the year. Do not hand-write \`#cite\`. If the search returns no hits, these sources do not support the claim — do not invent a paper.
 
 ### MCP-tool path
 
@@ -1105,7 +1119,7 @@ After import, add a \`#include "chapters/06-related.typ"\` to \`main.typ\` (via 
 This finding aligns with @chen2021codex.
 ~~~
 
-The \`@citekey\` becomes a citation badge in the editor and resolves to "(Chen et al., 2021)" in the PDF (depending on bibliography style).
+\`penwright_insert_reference\` writes the badge. Omit \`form\` for the parenthetical "(Chen et al., 2021)". \`form: "prose"\` is the name in the sentence, \`year\` only the year, \`author\` only the name, and \`page\` is the locator (\`42\`, not \`S.~42\`). The editor keeps that spelling — including the \`#cite\` it writes for prose/year/author — as a badge. Do not hand-write \`#cite\`.
 
 ### Reference a figure / section
 

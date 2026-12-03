@@ -11,7 +11,9 @@ import { TypstReference } from './typstReference';
 import { TypstBibliography } from './typstBibliography';
 import { TypstPagebreak } from './typstPagebreak';
 import { CitationSuggestion } from './citationSuggestion';
-import { TextColor, Highlight, Underline, Superscript, Subscript, Smallcaps } from './typstMarks';
+import { TextColor, Highlight, Underline, Superscript, Subscript, Smallcaps, TextFont, TextSize } from './typstMarks';
+import { TypstComment } from './typstComment';
+import { TermList, TermItem, TermTerm, TermDescription } from './typstTermList';
 import { TextAlign } from './typstTextAlign';
 import { HeadingLabel } from './typstHeadingLabel';
 import { ListAttachment } from './typstListAttach';
@@ -201,7 +203,14 @@ export function createEditor(
       TypstTableCell,
       TypstTableHeader,
       TextColor,
+      TextFont,
+      TextSize,
       Highlight,
+      TypstComment,
+      TermList,
+      TermItem,
+      TermTerm,
+      TermDescription,
       Underline,
       Superscript,
       Subscript,

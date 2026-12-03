@@ -25,6 +25,7 @@ import {
   splitDesignChunks,
   refWords,
   citationInner,
+  citationFormText,
   cleanBibText,
   formatBibAuthors,
   bibLabel,
@@ -835,12 +836,27 @@ function collapseCitations(node: JSONNode): JSONNode {
   for (let i = 0; i < src.length; i++) {
     const n = src[i];
     if (n.type === 'citation') {
+      const formOf = (node: JSONNode) => {
+        const f = String(node.attrs?.form ?? '');
+        return f === 'prose' || f === 'year' || f === 'author';
+      };
+      // prose/year/author stay single badges; they are not a parenthetical group.
+      if (formOf(n)) { out.push(n); continue; }
       const keys = [(n.attrs?.citekey as string) ?? ''];
       let j = i + 1;
       while (j < src.length) {
         const nx = src[j];
-        if (nx.type === 'text' && (nx.text ?? '').trim() === '' && src[j + 1]?.type === 'citation') { j++; continue; }
-        if (nx.type === 'citation') { keys.push((nx.attrs?.citekey as string) ?? ''); j++; continue; }
+        if (nx.type === 'text' && (nx.text ?? '').trim() === '' && src[j + 1]?.type === 'citation') {
+          if (formOf(src[j + 1])) break;
+          j++;
+          continue;
+        }
+        if (nx.type === 'citation') {
+          if (formOf(nx)) break;
+          keys.push((nx.attrs?.citekey as string) ?? '');
+          j++;
+          continue;
+        }
         break;
       }
       if (keys.length > 1) { out.push({ type: 'citationGroup', attrs: { citekeys: keys.filter(Boolean) } }); i = j - 1; continue; }
@@ -896,7 +912,23 @@ function buildRenderer(rc: RenderCtx) {
       tableHeader: ({ children }: any) => `<th>${kids(children)}</th>`,
 
       // Inline atoms — resolved via the export context (Phase D) ----------------
-      citation: ({ node }: any) => renderCitationGroupHtml([String(node.attrs?.citekey ?? '')], rc),
+      typstComment: () => '',
+      termList: ({ children }: any) => `<dl class="pw-terms">${kids(children)}</dl>`,
+      termItem: ({ children }: any) => `<div class="pw-term">${kids(children)}</div>`,
+      termTerm: ({ children }: any) => `<strong class="pw-term-term">${kids(children)}</strong>`,
+      termDescription: ({ children }: any) => `<span class="pw-term-desc">${kids(children)}</span>`,
+      citation: ({ node }: any) => {
+        const form = String(node.attrs?.form ?? '');
+        const key = String(node.attrs?.citekey ?? '');
+        const sup = String(node.attrs?.supplement ?? '');
+        if ((form === 'prose' || form === 'year' || form === 'author') && rc.ctx?.citationMode !== 'numeric') {
+          const shaped = citationFormText(key, form, sup, rc.ctx?.bibEntries ?? []);
+          if (!shaped) return '';
+          if (!rc.ctx) return `<span class="pw-cite">${esc(shaped)}</span>`;
+          return citeAnchor(key, shaped, rc.ctx);
+        }
+        return renderCitationGroupHtml([key], rc);
+      },
       citationGroup: ({ node }: any) => renderCitationGroupHtml((node.attrs?.citekeys as string[]) ?? [], rc),
       reference: ({ node }: any) => renderReferenceHtml(String(node.attrs?.label ?? ''), rc),
       footnote: ({ node }: any) => addFootnote(rc, inlineTypstToHtml(String(node.attrs?.content ?? ''), rc)),
@@ -987,6 +1019,16 @@ function buildRenderer(rc: RenderCtx) {
         const col = safeCssColor(mark.attrs?.color);
         const c = col ? ` style="background:${col}"` : '';
         return `<mark${c}>${kids(children)}</mark>`;
+      },
+      textFont: ({ mark, children }: any) => {
+        const family = String(mark.attrs?.font ?? '').replace(/["<>]/g, '').trim();
+        return family ? `<span style="font-family:'${family}',serif">${kids(children)}</span>` : kids(children);
+      },
+      textSize: ({ mark, children }: any) => {
+        const size = String(mark.attrs?.size ?? '').trim();
+        return /^[\d.]+(pt|em|rem|px|cm|mm|in|%)$/.test(size)
+          ? `<span style="font-size:${size}">${kids(children)}</span>`
+          : kids(children);
       },
       textColor: ({ mark, children }: any) => {
         const col = safeCssColor(mark.attrs?.color);

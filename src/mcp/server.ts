@@ -114,6 +114,8 @@ import { searchProject, replaceInProject } from '../main/projectSearch.js';
 import { findSourceForCitation } from '../main/citationSources.js';
 import { readProjectSource, searchProjectSources } from '../main/sourceIndex.js';
 import { markdownToTypst } from '../shared/markdownImporter.js';
+import { serializeCitation } from '../shared/citationSyntax.js';
+import { formatCitationPage } from '../shared/citationPage.js';
 import {
   adoptEasyWritingProject,
   isEasyWritingProject,
@@ -839,7 +841,7 @@ Start of a task: the project and the open file are detected automatically. penwr
 
 SEE the document before judging anything visual. penwright_render_page returns a rendered page as an image. Spacing, overflow, colour, where a heading landed, whether a figure sits well — none of that is knowable from the source.
 
-Design lives in tokens, not in ad-hoc Typst. penwright_get_style first: "initialized": false means you are looking at defaults, not at the document; "adopted": false means the author wrote style.typ by hand and the design tools will refuse. Then apply_palette / apply_layout / apply_style / update_style. Design writes are staged, test-compiled and rolled back if the document stops compiling — the project is never left broken, so try things.
+Design lives in tokens, not in ad-hoc Typst. penwright_get_style first: "initialized": false means you are looking at defaults, not at the document; "adopted": false means the author wrote style.typ by hand and the design tools will refuse. Then apply_palette / apply_layout / apply_style / update_style. Design writes are staged, test-compiled and rolled back if the document stops compiling.
 
 Anchors, not offsets. Editing tools take afterText plus an optional 1-based occurrence.
 
@@ -847,7 +849,7 @@ Every write is snapshotted: penwright_list_edits, penwright_undo_last_edit. Boun
 
 Watch for two notes on results: a file open with unsaved changes (what you read is not what they see) and a document that was already failing to compile before you touched it (do not assume the next failure is yours).
 
-Sources: penwright_search_sources covers every paper in the project .bib, cited or not. Then penwright_read_source. Cite as @citekey[S. n]. An empty search means these sources do not say it.
+Sources: penwright_search_sources, then penwright_read_source. Cite with penwright_insert_reference (page; form prose, year or author). Do not hand-write #cite. An empty hit list means these sources do not say it.
 
 Web/HTML export has no tool. Tell the user: File ▸ Export to Web (HTML).
 
@@ -3660,14 +3662,16 @@ tool(
 
 tool(
   'penwright_insert_reference',
-  'Insert an @-reference at an anchor — EITHER a cross-reference to a <label> (a figure, table, equation, section) OR a citation to a citekey from the bibliography. Both use Typst\'s @name syntax and this tool takes either. It verifies the target exists before writing and adds a leading space so Typst does not glue it to the previous word.',
+  'Insert an @-reference at an anchor — EITHER a cross-reference to a <label> (a figure, table, equation, section) OR a citation to a citekey from the bibliography. It verifies the target exists before writing and adds a leading space so Typst does not glue it to the previous word. For a citation, page and form choose the spelling the editor shows as a badge: omit form for @key or @key[S. n]; prose, year or author are written as #cite, which is the only form Typst 0.15 compiles for those. Do not hand-write #cite.',
   {
     file: z.string().describe('Project-relative path of the file (e.g. "chapters/05-discussion.typ")'),
     afterText: z.string().describe('Verbatim text after which the reference is inserted. Whitespace-sensitive.'),
     label: z.string().describe('The target without "@": a label like "fig:scaling" (see penwright_list_labels) or a citekey like "chen2021codex" (see penwright_get_citations).'),
     occurrence: z.number().int().min(1).optional().describe('1-based occurrence of afterText if it appears multiple times.'),
+    page: z.string().optional().describe('Citation page or range, digits only: "510" or "196-197". Written as the supplement (S. 510). Citations only, not cross-references. Pass the number, not "S.~510".'),
+    form: z.enum(['prose', 'year', 'author']).optional().describe('Citation form. Omit for the parenthetical @key. "prose" puts the name in the sentence, "year" is only the year, "author" is only the name. Citations only.'),
   },
-  async ({ file, afterText, label, occurrence }) => {
+  async ({ file, afterText, label, occurrence, page, form }) => {
     try {
       if (!state.projectDir) {
         return { content: [{ type: 'text' as const, text: 'Error: No project set. Call penwright_set_project first.' }], isError: true };
@@ -3728,9 +3732,35 @@ tool(
 
       // Auto-prepend a space if the preceding char is alphanumeric — Typst would
       // otherwise parse "word@label" as a single content unit and not as a ref.
+      if (kind === 'label' && (form || (page && page.trim()))) {
+        return {
+          content: [{
+            type: 'text' as const,
+            text: `Error: page and form apply to bibliography citations, not to the cross-reference "${strip}".`,
+          }],
+          isError: true,
+        };
+      }
+      let supplement = '';
+      if (kind === 'citation' && page && page.trim()) {
+        const formatted = formatCitationPage(page);
+        if (!formatted) {
+          return {
+            content: [{
+              type: 'text' as const,
+              text: `Error: page must be a number or a range like "12" or "196-197", not "${page}".`,
+            }],
+            isError: true,
+          };
+        }
+        supplement = formatted;
+      }
       const prevChar = insertPos > 0 ? content[insertPos - 1] : '';
       const needsSpace = /[\p{L}\p{N}]/u.test(prevChar);
-      const refText = (needsSpace ? ' ' : '') + `@${strip}`;
+      const spelled = kind === 'citation'
+        ? serializeCitation({ citekey: strip, form: form ?? '', supplement })
+        : `@${strip}`;
+      const refText = (needsSpace ? ' ' : '') + spelled;
       const updated = content.slice(0, insertPos) + refText + content.slice(insertPos);
 
       guardedWrite(absFile, updated);
@@ -3960,7 +3990,7 @@ tool(
 
 tool(
   'penwright_search_sources',
-  'Search every paper in the linked bibliography (zotero.bib when present, otherwise the project .bib files) — including papers the manuscript does not cite yet. Use for “what do our sources say about X”. Pass words that occur in the papers, not a whole question; add the English term for an English PDF. Returns at most 10 hits: citekey, page, and the paragraph around the words. Title and abstract count. An empty hit list means these sources do not say it — do not invent a paper or a page. Cite in the document as @citekey[S. n], never as author-year prose. Follow a hit with penwright_read_source.',
+  'Search every paper in the linked bibliography (zotero.bib when present, otherwise the project .bib files) — including papers the manuscript does not cite yet. Use for “what do our sources say about X”. Pass words that occur in the papers, not a whole question; add the English term for an English PDF. Returns at most 10 hits: citekey, page, and the paragraph around the words. Title and abstract count. An empty hit list means these sources do not say it — do not invent a paper or a page. Cite with penwright_insert_reference (page as digits, form prose/year/author when the sentence needs the name or only the year). Do not hand-write #cite and do not type author-year as prose. Follow a hit with penwright_read_source.',
   {
     query: z.string().describe('Words to find, e.g. "self-efficacy exam" or "Selbstwirksamkeit".'),
     citekeys: z.array(z.string()).optional().describe('Limit the search to these citekeys. Omit to search the whole linked library.'),
@@ -3983,7 +4013,7 @@ tool(
 
 tool(
   'penwright_read_source',
-  'Read a short page window of one paper from the linked bibliography, after penwright_search_sources has named the place. pages is "12" or "12-14" (max 8 pages). Printed page labels are used when the PDF has them; otherwise these are file page numbers, and the result says which. Does not copy the PDF. Cite in the document as @citekey[S. n].',
+  'Read a short page window of one paper from the linked bibliography, after penwright_search_sources has named the place. pages is "12" or "12-14" (max 8 pages). Printed page labels are used when the PDF has them; otherwise these are file page numbers, and the result says which. Does not copy the PDF. Cite with penwright_insert_reference, passing that page as digits. Do not hand-write #cite.',
   {
     citekey: z.string().describe('BibTeX citekey of the paper to read.'),
     pages: z.string().optional().describe('Page or range, e.g. "12" or "12-14". Omit to read the first two pages.'),

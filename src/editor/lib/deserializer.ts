@@ -10,6 +10,8 @@
 
 import { isReferenceLabel, refTypeFromLabel } from '../../shared/refLabels';
 import { parseMacroCall, splitTypstList, extractAdjacentBlocks } from '../../shared/macroCall';
+import { matchKnownCiteCall } from '../../shared/citationSyntax';
+import { isCommentOnly, splitMarkupComments, withoutMarkupComments } from '../../shared/markupComments';
 import { serializeInlineNodes } from './serializer';
 
 interface TipTapDoc {
@@ -463,16 +465,13 @@ function parseBlock(block: string): TipTapNode | TipTapNode[] | null {
     if (parsed) return parsed;
   }
 
-  // 4.5. Term list: `/ term: definition`. Typst sets the term in BOLD with the
-  //      definition beside it. The editor schema has no term node, so the block
-  //      is kept VERBATIM — the same call `typstGrid` and `typstHero` make for
-  //      constructs we can carry but not model.
-  //
-  //      Before this it fell through to the paragraph path and the serializer
-  //      escaped the marker to `\/ `, which renders a literal slash and loses the
-  //      term formatting entirely. Every term list in four live client documents.
+  // 4.5. Term list: `/ term: definition`. A real node, so the slash is not
+  //      escaped into a literal. A list we cannot read (no colon, an unclosed
+  //      comment) stays verbatim — escaping the marker would drop the formatting.
   if (lines[0] && /^\/\s+\S/.test(lines[0]) &&
       lines.every((l) => /^\s*\/\s+\S/.test(l) || /^\s/.test(l) || l === '')) {
+    const terms = parseTermList(lines);
+    if (terms) return terms;
     return { type: 'typstRawBlock', attrs: { content: block, blockType: classifyRawBlock(block) } };
   }
 
@@ -546,14 +545,17 @@ function parseBlock(block: string): TipTapNode | TipTapNode[] | null {
   const magazineNode = parseMagazineMacro(block);
   if (magazineNode) return magazineNode;
 
-  // 7.9. A whole-block `#text(…)[…]` styling call carrying non-`fill` args
-  //      (size / weight / style / font / tracking) → raw block (preserved
-  //      verbatim). A `fill`-only span is faithfully a textColor paragraph, but
-  //      multi-arg styling can't be represented as a single mark, so keep it 1:1
-  //      instead of dropping the other args (which broke compile / changed the
-  //      rendered page). Inline `#text(fill: …)[word]` inside prose is untouched.
+  // 7.9. A whole-block `#text(…)[…]` whose args are not character formatting
+  //      (weight, tracking, features, …) stays verbatim. `font` and `size`
+  //      (and `fill`) are marks and fall through to the paragraph path.
   if (isWholeBlockStyledText(block)) {
     return { type: 'typstRawBlock', attrs: { content: block, blockType: classifyRawBlock(block) } };
+  }
+
+  // A block that is nothing but comments stays the note. A comment beside
+  // a sentence is an inline node in that sentence, handled below.
+  if (isCommentOnly(block)) {
+    return { type: 'typstRawBlock', attrs: { content: block, blockType: 'comment' } };
   }
 
   // 8. Raw block check — if block contains code we can't render as WYSIWYG
@@ -567,11 +569,65 @@ function parseBlock(block: string): TipTapNode | TipTapNode[] | null {
     };
   }
 
-  // 9. Default: paragraph with inline formatting (Typst trailing-`\` → hardBreak)
+  // 9. Default: paragraph with inline formatting (Typst trailing-`\` → hardBreak).
+  //    Comments in the sentence are nodes, not part of the prose.
   return {
     type: 'paragraph',
-    content: paragraphInline(lines),
+    content: paragraphFromMarkup(block),
   };
+}
+
+/** Prose of one block, with line and block comments lifted out as comment nodes. */
+function paragraphFromMarkup(block: string): TipTapNode[] | undefined {
+  const parts = splitMarkupComments(block);
+  if (!parts) return paragraphInline(block.split('\n'));
+  const out: TipTapNode[] = [];
+  for (const part of parts) {
+    if (part.kind === 'comment') {
+      out.push({ type: 'typstComment', attrs: { form: part.form, body: part.body } });
+      continue;
+    }
+    const inline = inlineWithSoftBreaks(part.text);
+    if (inline.length) out.push(...inline);
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+/**
+ * Like `paragraphInline`, but a `#text(font/size)` call is taken whole even
+ * when its body spans lines. Splitting those lines first would tear the call.
+ */
+function inlineWithSoftBreaks(text: string): TipTapNode[] {
+  const out: TipTapNode[] = [];
+  let i = 0;
+  let start = 0;
+  const flush = (end: number) => {
+    if (end <= start) return;
+    const inline = paragraphInline(text.slice(start, end).split('\n'));
+    if (inline) out.push(...inline);
+  };
+  while (i < text.length) {
+    if (text[i] === '\\') { i += 2; continue; }
+    if (text.startsWith('#text(', i)) {
+      const styled = matchCharacterText(text, i);
+      if (styled) {
+        flush(i);
+        const marks: TipTapMark[] = [];
+        if (styled.size) marks.push({ type: 'textSize', attrs: { size: styled.size } });
+        if (styled.fill) marks.push({ type: 'textColor', attrs: { color: styled.fill } });
+        if (styled.font) marks.push({ type: 'textFont', attrs: { font: styled.font } });
+        for (const n of inlineWithSoftBreaks(styled.content)) {
+          out.push(n.type === 'text' ? { ...n, marks: [...(n.marks ?? []), ...marks] } : n);
+        }
+        i = styled.end;
+        start = i;
+        continue;
+      }
+    }
+    i++;
+  }
+  flush(text.length);
+  return out;
 }
 
 /**
@@ -666,6 +722,17 @@ function stripKnownInlines(text: string): string {
       }
     }
 
+    // `#text(font: …, size: …)[…]` is character formatting. fill-only stays on
+    // the older path. A weight, a feature, anything else is left so the `#`
+    // still makes the block raw.
+    if (!matched && text.startsWith('#text(', i)) {
+      const styled = matchCharacterText(text, i);
+      if (styled) {
+        i = styled.end;
+        matched = true;
+      }
+    }
+
     // Check #func(args)[content] patterns
     if (!matched) {
       for (const af of ARG_INLINE) {
@@ -696,6 +763,18 @@ function stripKnownInlines(text: string): string {
           i = call.end;
           matched = true;
         }
+      }
+    }
+
+    // `#cite(<key>, form: "prose"|"year"|"author", supplement: […])` is a
+    // citation badge, not a reason to box the paragraph. Anything else
+    // (`style:`, `form: "full"`, a trailing content block) is left in place
+    // so the `#` still makes the block raw.
+    if (!matched && text.startsWith('#cite(', i)) {
+      const cite = matchKnownCiteCall(text, i);
+      if (cite) {
+        i = cite.end;
+        matched = true;
       }
     }
 
@@ -742,37 +821,17 @@ function stripKnownInlines(text: string): string {
  * rendered as WYSIWYG. Safety first: if in doubt, it's raw.
  */
 function isRawBlock(block: string): boolean {
-  const lines = block.split('\n');
-
-  // A COMMENT anywhere marks the block as raw (config / comment).
-  //
-  // Not just at the start of a line, and not just `//`. The scanner in
-  // splitIntoBlocks understands comments; this classifier did not, and the gap
-  // was destructive both ways:
-  //
-  //   /* eine Notiz */   the block fell through to prose, `escapeTypstText`
-  //                      escaped the `*`, and the saved document STOPPED
-  //                      COMPILING — "unclosed delimiter".
-  //   Text // Kommentar  the `/` was escaped to `\/`, so the comment came back
-  //                      as VISIBLE TEXT in the PDF. Its natural host is a
-  //                      style.typ, which the editor happily opens.
-  //
-  // Kept verbatim instead, the same call every construct we cannot model gets.
-  // The URL exemption matters: `https://x.dev` is not a comment, and demoting
-  // every paragraph containing a link to a code block would be its own bug.
-  // `(?<!\\)` matters as much as the URL exemption: `\//` is an ESCAPED slash
-  // followed by a slash — what the serializer writes for a `//` the user typed
-  // as literal text — and it is not a comment. Without that guard such a
-  // paragraph came back as a raw block with no text at all.
-  for (const line of lines) {
-    if (/(?<!\\)(?<!\bhttps?:)\/\//.test(line) || /(?<!\\)\/\*/.test(line)) return true;
-  }
+  // A comment in a sentence is an inline node. Only an unclosed `/*` — whose
+  // end we cannot prove — still forces the block verbatim. `#` and `$` inside
+  // a comment are not code. `https://` is not a comment; `\//` is an escaped slash.
+  const visible = withoutMarkupComments(block);
+  if (visible === null) return true;
 
   // Strip known inline constructs across the WHOLE block before checking what
   // is left. Stripping per-line was wrong: an inline construct can span lines
   // (e.g. a multi-line `#footnote[…]` body), so each individual line looked
   // unbalanced and the whole paragraph was misclassified as raw code.
-  const stripped = stripKnownInlines(lines.join('\n'));
+  const stripped = stripKnownInlines(visible);
 
   // Math mode in outer text only (not inside footnotes etc.)
   if (stripped.includes('$')) return true;
@@ -1462,12 +1521,19 @@ type InlineSegType =
   | 'superscript'
   | 'subscript'
   | 'smallcaps'
-  | 'strike';
+  | 'strike'
+  | 'textStyle';
 
 interface InlineSegment {
   type: InlineSegType;
   content: string;
   args?: string;
+  /** `prose` | `year` | `author` for a `#cite` the @ shorthand cannot spell. */
+  form?: string;
+  /** `#text(font: …)` family, quotes already removed. */
+  font?: string;
+  /** `#text(size: …)` length, as written (`14pt`). */
+  size?: string;
 }
 
 function parseInline(text: string): TipTapNode[] {
@@ -1506,7 +1572,12 @@ function parseInline(text: string): TipTapNode[] {
       case 'citation':
         result.push({
           type: 'citation',
-          attrs: { citekey: seg.content, label: seg.content, supplement: seg.args ?? '' },
+          attrs: {
+            citekey: seg.content,
+            label: seg.content,
+            supplement: seg.args ?? '',
+            form: seg.form ?? '',
+          },
         });
         break;
       case 'reference':
@@ -1579,6 +1650,21 @@ function parseInline(text: string): TipTapNode[] {
           })),
         );
         break;
+      case 'textStyle': {
+        const marks: TipTapMark[] = [];
+        if (seg.size) marks.push({ type: 'textSize', attrs: { size: seg.size } });
+        if (seg.args) marks.push({ type: 'textColor', attrs: { color: seg.args } });
+        if (seg.font) marks.push({ type: 'textFont', attrs: { font: seg.font } });
+        const inner = parseInline(seg.content);
+        for (const n of inner) {
+          if (n.type === 'text') {
+            result.push({ ...n, marks: [...(n.marks ?? []), ...marks] });
+          } else {
+            result.push(n);
+          }
+        }
+        break;
+      }
       default:
         result.push(...parseFormattedText(seg.content));
     }
@@ -1639,6 +1725,25 @@ function splitInlineConstructs(text: string): InlineSegment[] {
           matched = true;
         }
         break;
+      }
+    }
+
+    if (!matched && text.startsWith('#text(', i)) {
+      const styled = matchCharacterText(text, i);
+      if (styled) {
+        if (i > textStart) {
+          segments.push({ type: 'text', content: text.slice(textStart, i) });
+        }
+        segments.push({
+          type: 'textStyle',
+          content: styled.content,
+          font: styled.font,
+          size: styled.size,
+          args: styled.fill,
+        });
+        i = styled.end;
+        textStart = i;
+        matched = true;
       }
     }
 
@@ -1723,6 +1828,27 @@ function splitInlineConstructs(text: string): InlineSegment[] {
           textStart = i;
           matched = true;
         }
+      }
+    }
+
+    // `#cite(<key>, form: …)` — the forms the @ shorthand cannot spell.
+    // Same predicate as stripKnownInlines: a call we do not claim stays in
+    // the text, and isRawBlock then keeps the paragraph verbatim.
+    if (!matched && text.startsWith('#cite(', i)) {
+      const cite = matchKnownCiteCall(text, i);
+      if (cite) {
+        if (i > textStart) {
+          segments.push({ type: 'text', content: text.slice(textStart, i) });
+        }
+        segments.push({
+          type: 'citation',
+          content: cite.shape.citekey,
+          args: cite.shape.supplement,
+          form: cite.shape.form,
+        });
+        i = cite.end;
+        textStart = i;
+        matched = true;
       }
     }
 
@@ -1967,6 +2093,86 @@ function unescapeLiteral(text: string): string {
 // (`#aufmacher`, `#doppelseite`, the cover) have no reflow analogue and stay raw
 // blocks (handled by Phase E).
 
+const TEXT_CHARACTER_KEYS = new Set(['font', 'size', 'fill']);
+
+/**
+ * `#text(…)` whose only arguments are font, size, and optionally fill.
+ * Returns null for fill-only (the older textColor path) and for any other
+ * argument, which must stay a raw block.
+ */
+function matchCharacterText(
+  text: string,
+  index: number,
+): { font?: string; size?: string; fill?: string; content: string; end: number } | null {
+  if (!text.startsWith('#text(', index)) return null;
+  const args = matchTypstParens(text, index + 5);
+  if (!args) return null;
+  let k = args.end;
+  while (text[k] === ' ' || text[k] === '\n' || text[k] === '\t') k++;
+  if (text[k] !== '[') return null;
+  const body = extractInlineBrackets(text, k);
+  if (!body) return null;
+  const parsed = parseTypstArgs(args.inner);
+  if (parsed.positional.length > 0) return null;
+  const keys = Object.keys(parsed.named);
+  if (!keys.some((key) => key === 'font' || key === 'size')) return null;
+  if (!keys.every((key) => TEXT_CHARACTER_KEYS.has(key))) return null;
+  return {
+    font: parsed.named.font !== undefined ? unquoteTypstString(parsed.named.font) : undefined,
+    size: parsed.named.size?.trim(),
+    fill: parsed.named.fill?.trim(),
+    content: body.content,
+    end: body.end,
+  };
+}
+
+function parseTermList(lines: string[]): TipTapNode | null {
+  if (splitMarkupComments(lines.join('\n')) === null) return null;
+  const items: { term: string; defLines: string[] }[] = [];
+  let current: { term: string; defLines: string[] } | null = null;
+  for (const line of lines) {
+    if (/^\/\s+\S/.test(line)) {
+      const body = line.replace(/^\/\s+/, '');
+      const colon = body.indexOf(':');
+      if (colon < 0) return null;
+      if (current) items.push(current);
+      const def = body.slice(colon + 1).replace(/^\s/, '');
+      current = { term: body.slice(0, colon), defLines: def ? [def] : [] };
+    } else if (current && (line === '' || /^\s/.test(line))) {
+      if (line.trim()) current.defLines.push(line.trim());
+    } else {
+      return null;
+    }
+  }
+  if (current) items.push(current);
+  if (items.length === 0) return null;
+
+  const pieces = (src: string): TipTapNode[] => {
+    const parts = splitMarkupComments(src);
+    if (!parts) return parseInline(src);
+    const nodes: TipTapNode[] = [];
+    for (const part of parts) {
+      if (part.kind === 'comment') {
+        nodes.push({ type: 'typstComment', attrs: { form: part.form, body: part.body } });
+      } else if (part.text) {
+        nodes.push(...parseInline(part.text));
+      }
+    }
+    return nodes;
+  };
+
+  return {
+    type: 'termList',
+    content: items.map((it) => ({
+      type: 'termItem',
+      content: [
+        { type: 'termTerm', content: pieces(it.term) },
+        { type: 'termDescription', content: pieces(it.defLines.join(' ')) },
+      ],
+    })),
+  };
+}
+
 /** True when the whole block is a single `#text(args)[body]` styling call whose
  *  args carry a non-`fill` style property (size/weight/style/font/tracking/…) —
  *  a design block we can't represent as a single mark, so it stays raw/verbatim. */
@@ -1981,6 +2187,13 @@ function isWholeBlockStyledText(block: string): boolean {
   if (t[k] !== '[') return false;
   const b = extractBracketContent(t, k);
   if (!b || t.slice(b.end).trim() !== '') return false;
+  const { named, positional } = parseTypstArgs(a.inner);
+  if (positional.length > 0) return true;
+  const keys = Object.keys(named);
+  // font, size and fill are character formatting. Anything else (weight,
+  // tracking, a font feature) cannot be given back as a mark.
+  const character = new Set(['font', 'size', 'fill']);
+  if (keys.length > 0 && keys.every((k) => character.has(k))) return false;
   return /\b(size|weight|style|font|tracking|spacing|baseline|features|stylistic-set|fallback)\s*:/.test(a.inner);
 }
 

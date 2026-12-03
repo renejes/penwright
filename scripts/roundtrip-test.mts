@@ -548,7 +548,7 @@ console.log('\n── Test L: adversarial-review fixes (escaped brackets + neste
     return n?.type === 'typstRawBlock' ? n.attrs.blockType : n?.type;
   };
   for (const [want, src] of [
-    ['text', '#text(size: 0.88em, fill: gray)[\n  Gesetzt in Spectral und Crimson Pro, beide OFL.\n]'],
+    ['paragraph', '#text(size: 0.88em, fill: gray)[\n  Gesetzt in Spectral und Crimson Pro, beide OFL.\n]'],
     ['text', '#fussnotiz(titel: "In eigener Sache")[\n  Alle Fotografien dieser Ausgabe sind Platzhalter.\n]'],
     ['unknown', '#v(1.8em)'],
     ['unknown', '#line(length: 1.1cm, stroke: 0.6pt + gray)'],
@@ -1023,14 +1023,19 @@ console.log('\n── Test L: adversarial-review fixes (escaped brackets + neste
   const ser = (src: string) => serializeTypst(deserializeTypst(src) as any).trim();
   const types = (src: string) => ((deserializeTypst(src) as any).content ?? []).map((n: any) => n.type);
 
+  check('a block that is only a comment stays the note', types('/* eine Notiz */')[0] === 'typstRawBlock', types('/* eine Notiz */'));
+  check('a // line that is the whole block stays the note', types('// nur eine Notiz')[0] === 'typstRawBlock');
   for (const [name, src] of [
-    ['block comment in prose', '/* eine Notiz */\n\nEin Absatz.'],
-    ['nested block comment', '/* a /* b */ c */\n\nEin Absatz.'],
+    ['block comment then a paragraph', '/* eine Notiz */\n\nEin Absatz.'],
+    // The first closer ends the comment. The leftover `*/` is prose, so the
+    // asterisk is escaped and does not become markup.
     ['mid-line // comment', 'Text // ein Kommentar'],
   ] as [string, string][]) {
-    check(`comment survives verbatim: ${name}`, ser(src) === src.trim(), { got: ser(src) });
-    check(`…and is kept as a raw block: ${name}`, types(src)[0] === 'typstRawBlock', types(src));
+    check(`comment round-trips: ${name}`, ser(src) === src.trim(), { got: ser(src) });
   }
+  check('a // in a sentence stays flowing text', types('Text // ein Kommentar')[0] === 'paragraph', types('Text // ein Kommentar'));
+  check('a /* */ in a sentence stays flowing text', types('Siehe /* alt */ auch.')[0] === 'paragraph');
+  check('inline block comment round-trips', ser('Siehe /* alt */ auch.') === 'Siehe /* alt */ auch.');
 
   // The exemption that keeps this from being its own bug: a URL contains `//`
   // and is NOT a comment. Demoting every paragraph with a link to a code block
@@ -1061,7 +1066,10 @@ console.log('\n── Test L: adversarial-review fixes (escaped brackets + neste
   //    `\/ ` — a literal slash, and the term formatting gone. Kept verbatim now.
   const terms = '/ Gutes Bildmaterial.: Der wichtigste Rohstoff.\n/ Zweiter Begriff: Und dessen Erklärung.';
   check('term list survives', ser(terms) === terms, { got: ser(terms) });
-  check('term list is not claimed as prose', JSON.stringify(types(terms)) === JSON.stringify(['typstRawBlock']), types(terms));
+  check('term list is a term list, not a raw block', JSON.stringify(types(terms)) === JSON.stringify(['termList']), types(terms));
+  check('#text font and size round-trips', ser('#text(font: "Spectral", size: 14pt)[Ein Satz.]') === '#text(size: 14pt, font: "Spectral")[Ein Satz.]');
+  check('#text size and fill round-trips', ser('#text(size: 0.88em, fill: gray)[Gesetzt.]') === '#text(size: 0.88em, fill: gray)[Gesetzt.]');
+  check('#text with weight stays a raw block', types('#text(size: 14pt, weight: "bold")[Satz]')[0] === 'typstRawBlock');
 
   // 2. A BARE URL IS A LINK. Typst auto-detects `http(s)://…` in markup and
   //    renders it clickable — and styled, if the project has a `show link:`
@@ -1338,6 +1346,54 @@ console.log('\n── Test L: adversarial-review fixes (escaped brackets + neste
 
   const citeRt = serializeTypst(deserializeTypst('See @lim2010sleep[p. 12].') as any);
   check('citation supplement round-trips', citeRt.includes('@lim2010sleep[p. 12]'), { got: citeRt });
+
+  // Form has no @ shorthand in Typst 0.15.1. `#cite(<key>, form: prose|year|author,
+  // supplement: […])` is the spelling that compiles, and it must stay a badge
+  // inside the paragraph — one such call used to box the whole sentence.
+  {
+    const shot = 'Haddock zeigt #cite(<haddock2023einstellungen>, form: "prose", supplement: [S.~510]), dass die Einstellung greift (#cite(<haddock2023einstellungen>, form: "year")). Siehe auch @haddock2023einstellungen[S.~196--197].';
+    const shotDoc = deserializeTypst(shot) as any;
+    const shotNodes = shotDoc.content ?? [];
+    check('screenshot paragraph is not a raw block', shotNodes.length === 1 && shotNodes[0].type === 'paragraph', shotNodes.map((n: any) => n.type));
+    const cites = (shotNodes[0].content ?? []).filter((n: any) => n.type === 'citation');
+    check('screenshot paragraph has three citation badges', cites.length === 3, cites);
+    check('prose cite keeps form and supplement', cites[0]?.attrs?.form === 'prose' && cites[0]?.attrs?.supplement === 'S.~510' && cites[0]?.attrs?.citekey === 'haddock2023einstellungen');
+    check('year cite has no supplement', cites[1]?.attrs?.form === 'year' && cites[1]?.attrs?.supplement === '');
+    check('@ supplement stays a normal citation', cites[2]?.attrs?.form === '' && cites[2]?.attrs?.supplement === 'S.~196--197');
+    check('screenshot paragraph round-trips', serializeTypst(shotDoc) === shot, { got: serializeTypst(shotDoc) });
+
+    const forms = [
+      '@haddock2023einstellungen',
+      '@haddock2023einstellungen[S.~196--197]',
+      '#cite(<haddock2023einstellungen>, form: "prose")',
+      '#cite(<haddock2023einstellungen>, form: "prose", supplement: [S.~510])',
+      '#cite(<haddock2023einstellungen>, form: "year")',
+      '#cite(<haddock2023einstellungen>, form: "author", supplement: [S. 12])',
+      '(#cite(<haddock2023einstellungen>, form: "year"))',
+    ];
+    for (const src of forms) {
+      const back = serializeTypst(deserializeTypst(src) as any);
+      check(`citation form round-trips: ${src}`, back === src, { got: back });
+    }
+
+    const swapped = deserializeTypst('#cite(<haddock2023einstellungen>, supplement: [S.~510], form: "author")') as any;
+    const swappedCite = swapped.content?.[0]?.content?.find((n: any) => n.type === 'citation');
+    check('argument order still parses', swappedCite?.attrs?.form === 'author' && swappedCite?.attrs?.supplement === 'S.~510');
+    const canonical = serializeTypst(swapped);
+    check('argument order canonicalises to form then supplement', canonical === '#cite(<haddock2023einstellungen>, form: "author", supplement: [S.~510])', { got: canonical });
+    check('canonical form is stable', serializeTypst(deserializeTypst(canonical) as any) === canonical);
+
+    const foreign = [
+      'Siehe #cite(<haddock2023einstellungen>, form: "full").',
+      'Siehe #cite(<haddock2023einstellungen>, form: "prose", style: "apa").',
+      'Siehe #cite(<haddock2023einstellungen>, form: "prose")[S. 1].',
+      'Abstand #v(1em) bleibt roh.',
+    ];
+    for (const src of foreign) {
+      const doc = deserializeTypst(src) as any;
+      check(`other Typst stays a raw block: ${src}`, doc.content?.[0]?.type === 'typstRawBlock' && doc.content[0].attrs?.content === src, { got: doc.content?.[0]?.type });
+    }
+  }
 
   // Every image param of every design element, including the ones a conditional
   // block pre-renders before the placeholder loop runs.

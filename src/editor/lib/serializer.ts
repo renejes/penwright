@@ -2,6 +2,7 @@
 
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { reconcileTableParams } from '../../shared/tableParams';
+import { isCitationForm, serializeCitation } from '../../shared/citationSyntax';
 
 interface TipTapNode {
   type: string;
@@ -223,6 +224,15 @@ function serializeNode(node: TipTapNode): string {
       const args = gutter ? `${cols}, gutter: ${gutter}` : `${cols}`;
       return `#columns(${args})[\n${serializeBlockBody(node.content ?? [])}\n]`;
     }
+
+    case 'termList':
+      return (node.content ?? []).map((item) => {
+        const term = item.content?.find((c) => c.type === 'termTerm');
+        const desc = item.content?.find((c) => c.type === 'termDescription');
+        const t = serializeInline(term?.content ?? []);
+        const d = serializeInline(desc?.content ?? []);
+        return `/ ${t}: ${d}`;
+      }).join('\n');
 
     default:
       return serializeInline(node.content ?? []);
@@ -461,14 +471,68 @@ export function serializeInlineNodes(nodes: TipTapNode[]): string {
   return serializeInline(nodes);
 }
 
+/** Shared font/size (and the fill that rides with them) across one run of text. */
+function textStyleKey(node: TipTapNode): string | null {
+  if (node.type !== 'text') return null;
+  const marks = node.marks ?? [];
+  const font = marks.find((m) => m.type === 'textFont')?.attrs?.font;
+  const size = marks.find((m) => m.type === 'textSize')?.attrs?.size;
+  if (!font && !size) return null;
+  const fill = marks.find((m) => m.type === 'textColor')?.attrs?.color ?? '';
+  return `${size ?? ''}\0${fill}\0${font ?? ''}`;
+}
+
 function serializeInline(nodes: TipTapNode[]): string {
-  const parts = nodes.map((node) => serializeInlineNode(node));
-  for (let i = 0; i < parts.length - 1; i++) {
-    if (parts[i].endsWith('/') && /^[*/]/.test(parts[i + 1])) {
-      parts[i] = `${parts[i].slice(0, -1)}\\/`;
+  const parts: string[] = [];
+  const owners: TipTapNode[] = [];
+  let i = 0;
+  while (i < nodes.length) {
+    const key = textStyleKey(nodes[i]);
+    if (key) {
+      let j = i + 1;
+      while (j < nodes.length && textStyleKey(nodes[j]) === key) j++;
+      parts.push(serializeStyledSpan(nodes.slice(i, j), key));
+      owners.push(nodes[i]);
+      i = j;
+      continue;
+    }
+    parts.push(serializeInlineNode(nodes[i]));
+    owners.push(nodes[i]);
+    i++;
+  }
+  for (let n = 0; n < parts.length - 1; n++) {
+    if (parts[n].endsWith('/') && /^[*/]/.test(parts[n + 1])) {
+      parts[n] = `${parts[n].slice(0, -1)}\\/`;
     }
   }
-  return parts.join('');
+  let out = '';
+  for (let n = 0; n < parts.length; n++) {
+    // A line comment eats the rest of its line, so whatever follows in the
+    // same paragraph has to start on the next line or Typst comments it out.
+    if (n > 0 && owners[n - 1].type === 'typstComment' && owners[n - 1].attrs?.form === 'line') {
+      out += '\n';
+    }
+    out += parts[n];
+  }
+  return out;
+}
+
+/** One `#text(size, fill, font)[…]` around a run that shares those marks. */
+function serializeStyledSpan(nodes: TipTapNode[], key: string): string {
+  const [size, fill, font] = key.split('\0');
+  const stripped = nodes.map((n) => n.type === 'text'
+    ? {
+        ...n,
+        marks: (n.marks ?? []).filter((m) =>
+          m.type !== 'textFont' && m.type !== 'textSize' && m.type !== 'textColor'),
+      }
+    : n);
+  const inner = serializeInline(stripped);
+  const args: string[] = [];
+  if (size) args.push(`size: ${size}`);
+  if (fill) args.push(`fill: ${fill}`);
+  if (font) args.push(`font: ${typstStr(font)}`);
+  return args.length ? `#text(${args.join(', ')})[${inner}]` : inner;
 }
 
 /** One inline node → its Typst text. Cross-node repair happens in the caller. */
@@ -480,8 +544,10 @@ function serializeInlineNode(node: TipTapNode): string {
     const isCode = marks.some((m) => m.type === 'code');
     let text = isCode ? (node.text ?? '') : escapeTypstText(node.text ?? '');
 
-    // Apply marks inside-out
+    // font/size (and a fill that shares the run) are wrapped once by
+    // serializeInline, so they are not wrapped again here.
     for (const mark of marks) {
+      if (mark.type === 'textFont' || mark.type === 'textSize') continue;
       switch (mark.type) {
         case 'bold':
           text = `*${text}*`;
@@ -529,10 +595,17 @@ function serializeInlineNode(node: TipTapNode): string {
         case 'smallcaps':
           text = `#smallcaps[${text}]`;
           break;
+        default:
+          break;
       }
     }
 
     return text;
+  }
+
+  if (node.type === 'typstComment') {
+    const body = String(node.attrs?.body ?? '');
+    return node.attrs?.form === 'block' ? `/*${body}*/` : `//${body}`;
   }
 
   if (node.type === 'footnote') {
@@ -544,9 +617,12 @@ function serializeInlineNode(node: TipTapNode): string {
   }
 
   if (node.type === 'citation') {
-    const key = node.attrs?.citekey ?? '';
-    const supplement = node.attrs?.supplement;
-    return supplement ? `@${key}[${supplement}]` : `@${key}`;
+    const form = String(node.attrs?.form ?? '');
+    return serializeCitation({
+      citekey: String(node.attrs?.citekey ?? ''),
+      form: isCitationForm(form) ? form : '',
+      supplement: String(node.attrs?.supplement ?? ''),
+    });
   }
 
   if (node.type === 'reference') {

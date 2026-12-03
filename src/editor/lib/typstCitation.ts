@@ -1,6 +1,7 @@
 import { Node, type Editor } from '@tiptap/core';
 import { attachFieldPopup } from './fieldPopup';
 import { formatCitationPage, pageFieldFromSupplement } from '../../shared/citationPage';
+import { isCitationForm } from '../../shared/citationSyntax';
 import { t } from '../../shared/i18n/store.svelte';
 
 /**
@@ -21,6 +22,9 @@ export const TypstCitation = Node.create({
       // Typst `@key[p. 12]` locator. Must round-trip or the supplement
       // becomes visible prose (`[p. 12]`) and drops out of the citation.
       supplement: { default: '' },
+      // `prose` | `year` | `author`. Empty is the parenthetical `@key`.
+      // Typst 0.15.1 has no @ shorthand for these; the serializer writes `#cite`.
+      form: { default: '' },
     };
   },
 
@@ -33,6 +37,7 @@ export const TypstCitation = Node.create({
             citekey: (dom as HTMLElement).getAttribute('data-citekey') ?? '',
             label: (dom as HTMLElement).getAttribute('data-label') ?? '',
             supplement: (dom as HTMLElement).getAttribute('data-supplement') ?? '',
+            form: (dom as HTMLElement).getAttribute('data-form') ?? '',
           };
         },
       },
@@ -47,6 +52,7 @@ export const TypstCitation = Node.create({
         'data-citekey': node.attrs.citekey,
         'data-label': node.attrs.label,
         'data-supplement': node.attrs.supplement ?? '',
+        'data-form': node.attrs.form ?? '',
         class: 'typst-citation',
       },
       node.attrs.label || `@${node.attrs.citekey}`,
@@ -66,13 +72,23 @@ export const TypstCitation = Node.create({
       const text = document.createElement('span');
       text.className = 'typst-citation-text';
 
+      const formMark = (form: string): string => {
+        const m = t().editorLib;
+        if (form === 'prose') return m.citationFormProse;
+        if (form === 'year') return m.citationFormYear;
+        if (form === 'author') return m.citationFormAuthor;
+        return '';
+      };
       const paint = (attrs: Record<string, unknown>) => {
         const citekey = String(attrs.citekey ?? '');
         const label = String(attrs.label || citekey);
         const supplement = String(attrs.supplement ?? '');
-        text.textContent = supplement ? `${label} ${supplement}` : label;
-        dom.title = `@${citekey}`;
+        const form = String(attrs.form ?? '');
+        const mark = formMark(form);
+        text.textContent = [label, supplement, mark].filter(Boolean).join(' ');
+        dom.title = form ? `@${citekey} · ${form}` : `@${citekey}`;
         dom.setAttribute('data-supplement', supplement);
+        dom.setAttribute('data-form', form);
       };
       paint(node.attrs);
       let attrs = node.attrs;
@@ -95,13 +111,29 @@ export const TypstCitation = Node.create({
             label: t().editorLib.citationPageLabel,
             hint: t().editorLib.citationPageHint,
             rows: 1,
+          }, {
+            key: 'form',
+            label: t().editorLib.citationFormLabel,
+            hint: t().editorLib.citationFormHint,
+            rows: 1,
           }],
-          read: () => pageFieldFromSupplement(String(attrs.supplement ?? '')),
-          write: (_key, value) => {
+          read: (key) => key === 'form'
+            ? String(attrs.form ?? '')
+            : pageFieldFromSupplement(String(attrs.supplement ?? '')),
+          write: (key, value) => {
             const at = getPos();
             if (at == null) return;
             const current = editor.state.doc.nodeAt(at);
             if (!current) return;
+            if (key === 'form') {
+              const form = value.trim();
+              if (form && !isCitationForm(form)) return;
+              editor.view.dispatch(editor.state.tr.setNodeMarkup(at, undefined, {
+                ...current.attrs,
+                form,
+              }));
+              return;
+            }
             if (value.trim() && !formatCitationPage(value)) return;
             const supplement = formatCitationPage(value) ?? '';
             editor.view.dispatch(editor.state.tr.setNodeMarkup(at, undefined, {

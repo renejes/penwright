@@ -124,14 +124,45 @@ export const NUMERIC_BIB_STYLES = new Set([
  * Inner text of an author-year citation: "Bender et al., 2021" /
  * "Smith, 2020". Returns null when the citekey has no bib entry.
  */
-export function citationInner(citekey: string, entries: BibEntry[]): string | null {
+function citeNameAndYear(citekey: string, entries: BibEntry[]): { name: string; year: string } | null {
   const entry = entries.find((e) => e.citekey === citekey);
   if (!entry) return null;
   const author = entry.author || '';
   const surname = author.split(',')[0].split('&')[0].split(' and ')[0].trim() || citekey;
   const multi = / and |&|\bothers\b|et al\./.test(author.slice(surname.length));
   const name = multi ? `${surname} et al.` : surname;
-  return entry.year ? `${name}, ${entry.year}` : name;
+  return { name, year: entry.year || '' };
+}
+
+export function citationInner(citekey: string, entries: BibEntry[]): string | null {
+  const ny = citeNameAndYear(citekey, entries);
+  if (!ny) return null;
+  return ny.year ? `${ny.name}, ${ny.year}` : ny.name;
+}
+
+/**
+ * How a non-parenthetical citation reads in DOCX and HTML.
+ * `prose` → "Haddock (2023, S. 510)", `year` → "2023", `author` → "Haddock".
+ * The parentheses around a year-only cite live in the sentence, not in the form.
+ * Returns null for the normal `@key` form so the caller keeps its parenthetical.
+ */
+export function citationFormText(
+  citekey: string,
+  form: string,
+  supplement: string,
+  entries: BibEntry[],
+): string | null {
+  if (form !== 'prose' && form !== 'year' && form !== 'author') return null;
+  const loc = supplement.trim();
+  const ny = citeNameAndYear(citekey, entries);
+  if (!ny) return loc ? `${citekey}, ${loc}` : citekey;
+  if (form === 'year') {
+    const year = ny.year || citekey;
+    return loc ? `${year}, ${loc}` : year;
+  }
+  if (form === 'author') return loc ? `${ny.name}, ${loc}` : ny.name;
+  const inner = [ny.year, loc].filter(Boolean).join(', ');
+  return inner ? `${ny.name} (${inner})` : ny.name;
 }
 
 // ─── Bibliography text formatting ────────────────────────────

@@ -1,6 +1,61 @@
 import { Mark } from '@tiptap/core';
 
 /**
+ * Font family — serializes together with size and fill as one `#text(…)[…]`.
+ * The value is the Typst font name without quotes (`Libertinus Serif`).
+ */
+export const TextFont = Mark.create({
+  name: 'textFont',
+
+  addAttributes() {
+    return { font: { default: null } };
+  },
+
+  parseHTML() {
+    return [{
+      tag: 'span[data-text-font]',
+      getAttrs(dom) {
+        return { font: (dom as HTMLElement).getAttribute('data-text-font') };
+      },
+    }];
+  },
+
+  renderHTML({ mark }) {
+    const family = cssFontFamily(String(mark.attrs.font ?? ''));
+    return ['span', { 'data-text-font': mark.attrs.font, style: `font-family: ${family}` }, 0];
+  },
+});
+
+/**
+ * Font size — the Typst length as written (`14pt`, `0.88em`). Serializes as
+ * `size:` on the same `#text` call as the font.
+ */
+export const TextSize = Mark.create({
+  name: 'textSize',
+
+  addAttributes() {
+    return { size: { default: null } };
+  },
+
+  parseHTML() {
+    return [{
+      tag: 'span[data-text-size]',
+      getAttrs(dom) {
+        return { size: (dom as HTMLElement).getAttribute('data-text-size') };
+      },
+    }];
+  },
+
+  renderHTML({ mark }) {
+    const size = cssLength(String(mark.attrs.size ?? ''));
+    return ['span', {
+      'data-text-size': mark.attrs.size,
+      style: size ? `font-size: ${size}` : '',
+    }, 0];
+  },
+});
+
+/**
  * Text color mark — serializes to #text(fill: color)[content]
  */
 export const TextColor = Mark.create({
@@ -141,6 +196,19 @@ export const Smallcaps = Mark.create({
 /**
  * Map Typst color names to CSS colors for rendering in the editor.
  */
+function cssFontFamily(name: string): string {
+  const cleaned = name.replace(/["\\]/g, '').trim();
+  if (!cleaned) return 'inherit';
+  return `"${cleaned}", serif`;
+}
+
+/** A Typst length the browser can use as-is. Anything else is left unset. */
+function cssLength(size: string): string | null {
+  const s = size.trim();
+  if (/^[\d.]+(pt|em|rem|px|cm|mm|in|%)$/.test(s)) return s;
+  return null;
+}
+
 function cssColor(typstColor: string): string {
   const map: Record<string, string> = {
     red: '#e74c3c',

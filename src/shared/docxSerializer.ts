@@ -60,6 +60,7 @@ import {
   getPlainText,
   refWords,
   citationInner,
+  citationFormText,
   cleanBibText,
   formatBibAuthors,
   mathSnippet,
@@ -1352,6 +1353,28 @@ function convertNode(
       break;
     }
 
+    case 'termList': {
+      for (const item of node.content ?? []) {
+        const term = item.content?.find((c) => c.type === 'termTerm');
+        const desc = item.content?.find((c) => c.type === 'termDescription');
+        const termRuns = convertInlineContent(term?.content ?? [], baseDir, footnotes, footnoteId, bibEntries);
+        footnoteId = termRuns.nextFootnoteId;
+        const descRuns = convertInlineContent(desc?.content ?? [], baseDir, footnotes, footnoteId, bibEntries);
+        footnoteId = descRuns.nextFootnoteId;
+        elements.push(new Paragraph({
+          children: [
+            ...termRuns.children.map((run) => run),
+            new TextRun({ text: descRuns.children.length ? ': ' : ':' }),
+            ...descRuns.children,
+          ],
+        }));
+      }
+      break;
+    }
+
+    case 'typstComment':
+      break;
+
     case 'bibliography': {
       // Handled in the main loop — skip here.
       break;
@@ -1570,6 +1593,20 @@ function convertInlineContent(
     // Adjacent citations (separated only by whitespace) collapse into one
     // parenthetical group, like Typst renders `@a @b @c`.
     if (node.type === 'citation') {
+      const form = String(node.attrs?.form ?? '');
+      // A prose/year/author cite is not part of a parenthetical group.
+      if (form === 'prose' || form === 'year' || form === 'author') {
+        const key = (node.attrs?.citekey as string) ?? '';
+        if (key) {
+          children.push(...renderCitation(
+            key,
+            bibEntries,
+            String(node.attrs?.supplement ?? '').trim(),
+            form,
+          ));
+        }
+        continue;
+      }
       const group: { key: string; supplement: string }[] = [{
         key: (node.attrs?.citekey as string) ?? '',
         supplement: String(node.attrs?.supplement ?? '').trim(),
@@ -1577,8 +1614,15 @@ function convertInlineContent(
       let j = idx + 1;
       while (j < nodes.length) {
         const nx = nodes[j];
-        if (nx.type === 'text' && (nx.text ?? '').trim() === '' && nodes[j + 1]?.type === 'citation') { j++; continue; }
+        if (nx.type === 'text' && (nx.text ?? '').trim() === '' && nodes[j + 1]?.type === 'citation') {
+          const aheadForm = String(nodes[j + 1]?.attrs?.form ?? '');
+          if (aheadForm === 'prose' || aheadForm === 'year' || aheadForm === 'author') break;
+          j++;
+          continue;
+        }
         if (nx.type === 'citation') {
+          const nextForm = String(nx.attrs?.form ?? '');
+          if (nextForm === 'prose' || nextForm === 'year' || nextForm === 'author') break;
           group.push({
             key: (nx.attrs?.citekey as string) ?? '',
             supplement: String(nx.attrs?.supplement ?? '').trim(),
@@ -1721,7 +1765,11 @@ function citeLabel(citekey: string, entries: BibEntry[]): string | null {
  * otherwise fall back to `[citekey]`. Produces readable inline cites instead
  * of the opaque `[smith2024]` placeholder users were seeing before.
  */
-function renderCitation(citekey: string, entries: BibEntry[], supplement = ''): TextRun[] {
+function renderCitation(citekey: string, entries: BibEntry[], supplement = '', form = ''): TextRun[] {
+  if (form && activeCtx?.citationMode !== 'numeric') {
+    const shaped = citationFormText(citekey, form, supplement, entries);
+    if (shaped) return [new TextRun({ text: shaped })];
+  }
   if (activeCtx?.citationMode === 'numeric') {
     const idx = activeCtx.numericOrder.indexOf(citekey);
     return [new TextRun({ text: `[${idx >= 0 ? idx + 1 : '?'}]` })];
