@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, untrack } from 'svelte';
   import Toolbar from '../editor/components/Toolbar.svelte';
   import ShortcutCheatsheet from '../editor/components/ShortcutCheatsheet.svelte';
   import SettingsPanel from '../editor/components/SettingsPanel.svelte';
@@ -123,7 +123,7 @@
 
   async function refreshEditorDesignStyle(): Promise<void> {
     if (isIpadHost() || !hasFileOpen) {
-      editorStyleVars = {};
+      if (Object.keys(untrack(() => editorStyleVars)).length > 0) editorStyleVars = {};
       return;
     }
     const api = (window as unknown as {
@@ -135,7 +135,7 @@
         { style?: ProjectStyle; visualStyle?: ProjectStyle | null; initialized?: boolean } | null;
       const visual = res?.visualStyle ?? (res?.initialized ? res?.style : null) ?? null;
       if (!visual) {
-        editorStyleVars = {};
+        if (Object.keys(untrack(() => editorStyleVars)).length > 0) editorStyleVars = {};
         return;
       }
       let sectionId: string | null = null;
@@ -173,7 +173,7 @@
     const open = hasFileOpen;
     const run = ++pdfHeadingRunId;
     if (isIpadHost() || !open || !data) {
-      pdfHeadingPages = [];
+      if (untrack(() => pdfHeadingPages).length > 0) pdfHeadingPages = [];
       return;
     }
     void extractPdfHeadingPages(data).then((entries) => {
@@ -184,8 +184,13 @@
   $effect(() => {
     const entries = editorDesignMirror && !isIpadHost() ? pdfHeadingPages : [];
     const prefix = t().app.pageMarkerPrefix;
+    const editor = editorRef.current;
     void i18nState.locale;
-    setHeadingPageMarkers(editorRef.current, entries, prefix);
+    // Untrack the ProseMirror dispatch: `onTransaction` increments
+    // `editorVersion.value++` synchronously, which would otherwise register
+    // `editorVersion.value` as both dependency and mutation of this effect
+    // and trip Svelte 5's `effect_update_depth_exceeded` guard on boot.
+    untrack(() => setHeadingPageMarkers(editor, entries, prefix));
   });
 
   // ─── Per-project preferences (zoom levels) ──────

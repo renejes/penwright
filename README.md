@@ -7,7 +7,7 @@
 A WYSIWYG editor for [Typst](https://typst.app) documents — on the Mac, and for writing on the iPad.
 From academic theses to design-grade magazines, brochures and reports.
 
-![version](https://img.shields.io/badge/version-0.21.5-3b6ea5)
+![version](https://img.shields.io/badge/version-0.21.6-3b6ea5)
 ![platform](https://img.shields.io/badge/macOS-Apple%20Silicon-111111?logo=apple)
 ![iPad](https://img.shields.io/badge/iPad-writing%20host-111111?logo=apple)
 ![license](https://img.shields.io/badge/license-PolyForm%20Strict%201.0.0-3fa45b)
@@ -187,7 +187,7 @@ The in-app User Guide is `documentation/handbook.md` (English) and
 
 ## Status
 
-Pre-release **0.21.5**. macOS / Apple Silicon (`Penwright-0.21.5-arm64.dmg`), Developer-ID signed, not notarized. First launch may need
+Pre-release **0.21.6**. macOS / Apple Silicon (`Penwright-0.21.6-arm64.dmg`), Developer-ID signed, not notarized. First launch may need
 Finder → right-click → Open. Styled WYSIWYG sheet view with live `style.json`/`style.typ` design mirror, bundled OFL fonts, real PDF page markers beside headings, quiet superscript footnotes and prose-formatted citations, native `#outline()` TOC card and editable `#figure(table(...))` captions/labels, calmer raw blocks, and an auto-growing in-app chat composer.
 
 The iPad writing host installed on the paired **iPad Air 11** is still **0.21.0** (development

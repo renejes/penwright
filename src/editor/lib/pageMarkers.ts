@@ -28,9 +28,13 @@ export function setHeadingPageMarkers(
   entries: HeadingPageEntry[],
   prefix: string,
 ): void {
+  const unchanged =
+    entries.length === currentEntries.length
+    && prefix === currentPrefix
+    && entries.every((e, i) => e.key === currentEntries[i].key && e.page === currentEntries[i].page);
   currentEntries = entries;
   currentPrefix = prefix;
-  if (!editor) return;
+  if (!editor || unchanged) return;
   const tr = editor.view.state.tr.setMeta(pageMarkersKey, {
     entries,
     prefix,

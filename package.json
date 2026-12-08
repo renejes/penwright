@@ -1,6 +1,6 @@
 {
   "name": "penwright",
-  "version": "0.21.5",
+  "version": "0.21.6",
   "description": "Penwright — A WYSIWYG editor for Typst documents",
   "author": "René Jesser",
   "license": "SEE LICENSE IN LICENSE.md",
