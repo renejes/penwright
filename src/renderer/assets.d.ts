@@ -12,8 +12,9 @@ declare module '*.png' {
 // stylesheets). TypeScript needs the declaration to stop flagging the import.
 declare module '*.css';
 
-/** pdf.js worker, imported on the iPad so rendering stays on the page thread. */
+/** pdf.js workers, imported directly when running in-process (iPad & standalone MCP binary). */
 declare module 'pdfjs-dist/build/pdf.worker.mjs';
+declare module 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 
 /**
  * Markdown imported as raw text (`?raw`), used by the in-app handbook viewer.

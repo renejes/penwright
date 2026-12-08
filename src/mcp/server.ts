@@ -860,7 +860,7 @@ The project's own conventions are prompts: penwright-conventions, typst-referenc
 const server = new McpServer(
   {
     name: 'penwright',
-    version: '0.21.6',
+    version: '0.21.7',
   },
   { instructions: SERVER_INSTRUCTIONS },
 );

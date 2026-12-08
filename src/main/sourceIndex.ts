@@ -4,7 +4,6 @@
  * rebuilt only when the file's size or modification time changes.
  */
 
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -216,7 +215,132 @@ function readIndex(file: string): StoredIndex | null {
   }
 }
 
+type PdfJsModule = typeof import('pdfjs-dist/legacy/build/pdf.mjs');
+let pdfJsPromise: Promise<PdfJsModule> | null = null;
+
+/**
+ * Minimal 2D DOMMatrix fallback for environments where `@napi-rs/canvas` is
+ * unavailable (notably the Bun-compiled standalone `penwright-mcp` binary).
+ * pdf.js v5 constructs `new DOMMatrix()` at module evaluation time even when
+ * only text extraction (`getTextContent`) is used.
+ */
+class MinimalDOMMatrix {
+  a = 1; b = 0; c = 0; d = 1; e = 0; f = 0;
+  is2D = true;
+
+  constructor(init?: number[] | { a?: number; b?: number; c?: number; d?: number; e?: number; f?: number }) {
+    if (Array.isArray(init)) {
+      if (init.length === 6) {
+        [this.a, this.b, this.c, this.d, this.e, this.f] = init;
+      } else if (init.length === 16) {
+        this.a = init[0]; this.b = init[1];
+        this.c = init[4]; this.d = init[5];
+        this.e = init[12]; this.f = init[13];
+      }
+    } else if (init && typeof init === 'object') {
+      this.a = init.a ?? 1; this.b = init.b ?? 0;
+      this.c = init.c ?? 0; this.d = init.d ?? 1;
+      this.e = init.e ?? 0; this.f = init.f ?? 0;
+    }
+  }
+
+  get isIdentity(): boolean {
+    return this.a === 1 && this.b === 0 && this.c === 0 && this.d === 1 && this.e === 0 && this.f === 0;
+  }
+
+  multiplySelf(other: MinimalDOMMatrix): this {
+    const { a: a1, b: b1, c: c1, d: d1, e: e1, f: f1 } = this;
+    const { a: a2, b: b2, c: c2, d: d2, e: e2, f: f2 } = other;
+    this.a = a1 * a2 + c1 * b2;
+    this.b = b1 * a2 + d1 * b2;
+    this.c = a1 * c2 + c1 * d2;
+    this.d = b1 * c2 + d1 * d2;
+    this.e = a1 * e2 + c1 * f2 + e1;
+    this.f = b1 * e2 + d1 * f2 + f1;
+    return this;
+  }
+
+  preMultiplySelf(other: MinimalDOMMatrix): this {
+    const copy = new MinimalDOMMatrix(this);
+    this.a = other.a; this.b = other.b; this.c = other.c;
+    this.d = other.d; this.e = other.e; this.f = other.f;
+    return this.multiplySelf(copy);
+  }
+
+  translate(tx = 0, ty = 0): MinimalDOMMatrix {
+    return new MinimalDOMMatrix(this).multiplySelf(new MinimalDOMMatrix([1, 0, 0, 1, tx, ty]));
+  }
+
+  scale(sx = 1, sy = sx): MinimalDOMMatrix {
+    return new MinimalDOMMatrix(this).multiplySelf(new MinimalDOMMatrix([sx, 0, 0, sy, 0, 0]));
+  }
+
+  invertSelf(): this {
+    const det = this.a * this.d - this.b * this.c;
+    if (!det) return this;
+    const { a, b, c, d, e, f } = this;
+    this.a = d / det;
+    this.b = -b / det;
+    this.c = -c / det;
+    this.d = a / det;
+    this.e = (c * f - d * e) / det;
+    this.f = (b * e - a * f) / det;
+    return this;
+  }
+}
+
+function ensurePdfJsGlobals(): void {
+  const g = globalThis as Record<string, unknown>;
+  if (!g['DOMMatrix']) g['DOMMatrix'] = MinimalDOMMatrix;
+  if (!g['ImageData']) {
+    g['ImageData'] = class MinimalImageData {
+      width: number;
+      height: number;
+      data: Uint8ClampedArray;
+      constructor(dataOrWidth: Uint8ClampedArray | number, widthOrHeight: number, height?: number) {
+        if (typeof dataOrWidth === 'number') {
+          this.width = dataOrWidth;
+          this.height = widthOrHeight;
+          this.data = new Uint8ClampedArray(this.width * this.height * 4);
+        } else {
+          this.data = dataOrWidth;
+          this.width = widthOrHeight;
+          this.height = height ?? Math.floor(dataOrWidth.length / (widthOrHeight * 4));
+        }
+      }
+    };
+  }
+  if (!g['Path2D']) {
+    g['Path2D'] = class MinimalPath2D {
+      addPath(): void { /* text extraction never renders paths */ }
+    };
+  }
+}
+
+function loadPdfJs(): Promise<PdfJsModule> {
+  if (!pdfJsPromise) {
+    pdfJsPromise = (async () => {
+      ensurePdfJsGlobals();
+      // pdf.js logs `@napi-rs/canvas` warnings via `console.log`, which would
+      // corrupt the MCP server's stdio JSON-RPC stream if left unredirected.
+      const origLog = console.log;
+      console.log = console.error;
+      try {
+        const g = globalThis as Record<string, unknown>;
+        if (!g['pdfjsWorker']) {
+          await import('pdfjs-dist/legacy/build/pdf.worker.mjs');
+        }
+        return await import('pdfjs-dist/legacy/build/pdf.mjs');
+      } finally {
+        console.log = origLog;
+      }
+    })();
+  }
+  return pdfJsPromise;
+}
+
 async function extractPdf(pdfPath: string): Promise<Pick<StoredIndex, 'pageMode' | 'pages'>> {
+  const { getDocument } = await loadPdfJs();
   const data = new Uint8Array(fs.readFileSync(pdfPath));
   const doc = await getDocument({ data, isEvalSupported: false, verbosity: 0 }).promise;
   try {

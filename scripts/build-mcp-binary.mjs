@@ -21,7 +21,7 @@
  * on the dev machine. Requires Bun to be installed (https://bun.sh).
  */
 
-import { spawnSync } from 'node:child_process';
+import { spawnSync, spawn } from 'node:child_process';
 import { mkdirSync, copyFileSync, existsSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -108,4 +108,54 @@ if (targets.some(t => t.triple === hostTarget.triple)) {
   const aliasDst = join(OUT_DIR, 'penwright-mcp');
   copyFileSync(aliasSrc, aliasDst);
   console.log(`[build-mcp-binary] alias dist/mcp/bin/penwright-mcp → penwright-mcp-${hostTarget.triple}`);
+
+  // Smoke-test the compiled host binary over stdio JSON-RPC so top-level
+  // runtime failures (e.g. missing DOMMatrix / stdout pollution) fail the build.
+  await new Promise((resolvePromise, rejectPromise) => {
+    const child = spawn(aliasDst, [], { stdio: ['pipe', 'pipe', 'pipe'] });
+    let stdout = '';
+    let stderr = '';
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      child.kill();
+      rejectPromise(new Error(`[build-mcp-binary] smoke test timed out.\nstdout: ${stdout}\nstderr: ${stderr}`));
+    }, 8000);
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk.toString();
+      const nl = stdout.indexOf('\n');
+      if (nl === -1 || settled) return;
+      settled = true;
+      clearTimeout(timer);
+      child.kill();
+      const firstLine = stdout.slice(0, nl).trim();
+      try {
+        const msg = JSON.parse(firstLine);
+        if (msg?.id === 1 && msg?.result?.serverInfo?.name) {
+          console.log(`[build-mcp-binary] smoke test ok (${msg.result.serverInfo.name} ${msg.result.serverInfo.version})`);
+          resolvePromise();
+          return;
+        }
+        rejectPromise(new Error(`[build-mcp-binary] unexpected MCP initialize reply: ${firstLine}`));
+      } catch (err) {
+        rejectPromise(new Error(`[build-mcp-binary] non-JSON output on stdout: ${firstLine}\nstderr: ${stderr}\n${err}`));
+      }
+    });
+    child.stderr.on('data', (chunk) => { stderr += chunk.toString(); });
+    child.on('exit', (code) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      rejectPromise(new Error(`[build-mcp-binary] binary exited early with code ${code}.\nstdout: ${stdout}\nstderr: ${stderr}`));
+    });
+    child.stdin.write(
+      JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'build-smoke', version: '0' } },
+      }) + '\n',
+    );
+  });
 }
