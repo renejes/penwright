@@ -205,6 +205,7 @@
         } else {
           lastSavedSerialized = serialized;
           status = 'saved';
+          window.dispatchEvent(new CustomEvent('penwright:style-saved'));
           setTimeout(() => { if (status === 'saved') status = 'idle'; }, 1500);
         }
       } catch (err) {

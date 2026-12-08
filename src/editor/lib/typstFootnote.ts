@@ -22,11 +22,10 @@ export function insertFootnoteWithEditor(editor: Editor): void {
     const candidates = root.querySelectorAll('span.typst-footnote');
     let target: HTMLElement | null = null;
     if (candidates.length > 0) {
-      // Prefer the footnote whose preview is empty — that's the new one.
+      // Prefer an empty footnote — that's the newly inserted one.
       for (let i = candidates.length - 1; i >= 0; i--) {
         const el = candidates[i] as HTMLElement;
-        const preview = el.querySelector('.typst-footnote-preview');
-        if (preview?.classList.contains('typst-footnote-empty')) {
+        if (el.classList.contains('typst-footnote-empty')) {
           target = el;
           break;
         }
@@ -95,18 +94,19 @@ export const TypstFootnote = Node.create({
       marker.className = 'typst-footnote-marker';
       // Number is set automatically via CSS counter (counter-increment: footnote)
 
-      const preview = document.createElement('span');
-      preview.className = 'typst-footnote-preview';
-      const updatePreview = (text: string) => {
-        preview.textContent = text.length > 30 ? text.slice(0, 30) + '\u2026' : (text || t().editorLib.footnotePreviewEmpty);
-        if (!text) preview.classList.add('typst-footnote-empty');
-        else preview.classList.remove('typst-footnote-empty');
+      const updateState = (raw: string) => {
+        const text = raw.trim();
+        dom.classList.toggle('typst-footnote-empty', !text);
+        if (text) {
+          const snippet = text.length > 240 ? `${text.slice(0, 240)}\u2026` : text;
+          dom.title = `${snippet}\n${t().editorLib.footnoteEditTitle}`;
+        } else {
+          dom.title = t().editorLib.footnoteEditTitle;
+        }
       };
-      updatePreview(node.attrs.content as string);
+      updateState(String(node.attrs.content ?? ''));
 
-      dom.title = t().editorLib.footnoteEditTitle;
       dom.appendChild(marker);
-      dom.appendChild(preview);
 
       // Popup editor elements
       let popup: HTMLDivElement | null = null;
@@ -235,9 +235,7 @@ export const TypstFootnote = Node.create({
         update(updatedNode) {
           if (updatedNode.type.name !== 'footnote') return false;
           node = updatedNode;
-          const content = updatedNode.attrs.content as string;
-          updatePreview(content);
-          dom.title = t().editorLib.footnoteEditTitle;
+          updateState(String(updatedNode.attrs.content ?? ''));
           return true;
         },
         destroy() {

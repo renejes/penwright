@@ -74,6 +74,15 @@
   } from './appState.svelte';
   import { handleMessage } from './messageHandler';
   import { setCommentMarks, type CommentMark } from '../editor/lib/commentDecorations';
+  import { setHeadingPageMarkers } from '../editor/lib/pageMarkers';
+  import { extractPdfHeadingPages } from './lib/pdfHeadingPages';
+  import type { HeadingPageEntry } from '../shared/headingPageMatch';
+  import {
+    buildBundledFontFaces,
+    editorStyleToCssVars,
+    type BundledFontEntry,
+  } from '../shared/editorStyle';
+  import type { ProjectStyle } from '../shared/styleTypes';
 
   // ─── Local State ───────────────────────────────
   let editorElement: HTMLDivElement;
@@ -95,6 +104,89 @@
   // Editor-zoom popover shown when the user clicks the "100%" badge in the
   // status bar. The popover is a sibling of the badge, positioned via flex.
   let showEditorZoomPopover = $state(false);
+
+  // WYSIWYG design mirror: reflects the project's style.json (or inferred
+  // style.typ) + active chapter section-style onto `.editor-container` via
+  // `--ed-*` CSS variables. Default ON; one-click toggle in the status bar.
+  let editorDesignMirror = $state(true);
+  let editorStyleVars = $state<Record<string, string>>({});
+  let hasEditorDesign = $derived(Object.keys(editorStyleVars).length > 0);
+  let editorContainerStyle = $derived.by(() => {
+    const parts = [`--editor-zoom: ${zoomState.editor}`];
+    if (editorDesignMirror && hasEditorDesign) {
+      for (const [k, v] of Object.entries(editorStyleVars)) {
+        parts.push(`${k}: ${v}`);
+      }
+    }
+    return parts.join('; ');
+  });
+
+  async function refreshEditorDesignStyle(): Promise<void> {
+    if (isIpadHost() || !hasFileOpen) {
+      editorStyleVars = {};
+      return;
+    }
+    const api = (window as unknown as {
+      electronAPI?: { invoke(channel: string, ...args: unknown[]): Promise<unknown> };
+    }).electronAPI;
+    if (!api) return;
+    try {
+      const res = await api.invoke('style:get') as
+        { style?: ProjectStyle; visualStyle?: ProjectStyle | null; initialized?: boolean } | null;
+      const visual = res?.visualStyle ?? (res?.initialized ? res?.style : null) ?? null;
+      if (!visual) {
+        editorStyleVars = {};
+        return;
+      }
+      let sectionId: string | null = null;
+      const chapterFile = activeTab?.type === 'typ' ? activeTab.path : tabState.currentFile;
+      if (chapterFile && chapterFile.endsWith('.typ')) {
+        try {
+          const ctx = await api.invoke('section:context', chapterFile) as { styleId?: string | null } | null;
+          sectionId = ctx?.styleId ?? null;
+        } catch { /* ignore */ }
+      }
+      editorStyleVars = editorStyleToCssVars(visual, sectionId);
+    } catch {
+      /* keep previous mirror vars */
+    }
+  }
+
+  function onEditorStyleRefresh(): void {
+    void refreshEditorDesignStyle();
+  }
+
+  $effect(() => {
+    void hasFileOpen;
+    void tabState.currentFile;
+    void activeTab?.path;
+    void refreshEditorDesignStyle();
+  });
+
+  // Real Typst page markers (`S. 4` / `p. 4`) beside headings in the left
+  // paper margin, extracted asynchronously from the compiled PDF's outline.
+  let pdfHeadingPages = $state<HeadingPageEntry[]>([]);
+  let pdfHeadingRunId = 0;
+
+  $effect(() => {
+    const data = previewState.pdfData;
+    const open = hasFileOpen;
+    const run = ++pdfHeadingRunId;
+    if (isIpadHost() || !open || !data) {
+      pdfHeadingPages = [];
+      return;
+    }
+    void extractPdfHeadingPages(data).then((entries) => {
+      if (run === pdfHeadingRunId) pdfHeadingPages = entries;
+    });
+  });
+
+  $effect(() => {
+    const entries = editorDesignMirror && !isIpadHost() ? pdfHeadingPages : [];
+    const prefix = t().app.pageMarkerPrefix;
+    void i18nState.locale;
+    setHeadingPageMarkers(editorRef.current, entries, prefix);
+  });
 
   // ─── Per-project preferences (zoom levels) ──────
   // Loaded when a project's first file opens; saved (debounced) whenever
@@ -201,7 +293,7 @@
     editor.state.doc.descendants((node) => {
       const t = node.type.name;
       // Skip non-prose subtrees (their content isn't reading material).
-      if (t === 'typstRawBlock' || t === 'codeBlock' || t === 'pagebreak') return false;
+      if (t === 'typstRawBlock' || t === 'codeBlock' || t === 'pagebreak' || t === 'outline' || t === 'bibliography') return false;
       if (node.isText && node.text) {
         const trimmed = node.text.trim();
         if (trimmed) words += trimmed.split(/\s+/).length;
@@ -332,6 +424,30 @@
     window.addEventListener('penwright:mac-only', onMacOnly);
     window.addEventListener('penwright:edit-chapter-look', onEditChapterLook as EventListener);
     window.addEventListener('penwright:preview-jump', handlePreviewJump as EventListener);
+    window.addEventListener('penwright:design-changed', onEditorStyleRefresh);
+    window.addEventListener('penwright:style-saved', onEditorStyleRefresh);
+
+    // Load all 7 bundled OFL font families (every weight + italic) once so
+    // the WYSIWYG editor renders project fonts immediately without waiting for
+    // the Design panel to open.
+    if (!isIpadHost()) {
+      const fontApi = (window as unknown as {
+        electronAPI?: { invoke(channel: string, ...args: unknown[]): Promise<unknown> };
+      }).electronAPI;
+      fontApi?.invoke('app:getBundleLicenses').then((bundle) => {
+        const fonts = (bundle as { fonts?: BundledFontEntry[] } | null)?.fonts;
+        if (!Array.isArray(fonts) || fonts.length === 0) return;
+        const css = buildBundledFontFaces(fonts);
+        if (!css) return;
+        let tag = document.getElementById('pw-bundled-fonts') as HTMLStyleElement | null;
+        if (!tag) {
+          tag = document.createElement('style');
+          tag.id = 'pw-bundled-fonts';
+          document.head.appendChild(tag);
+        }
+        tag.textContent = css;
+      }).catch(() => { /* ignore */ });
+    }
 
     // Drag & Drop images into the editor
     document.addEventListener('dragover', onDocumentDragover);
@@ -1079,6 +1195,8 @@
     window.removeEventListener('penwright:show-onboarding', onShowOnboarding);
     window.removeEventListener('penwright:mac-only', onMacOnly);
     window.removeEventListener('penwright:edit-chapter-look', onEditChapterLook as EventListener);
+    window.removeEventListener('penwright:design-changed', onEditorStyleRefresh);
+    window.removeEventListener('penwright:style-saved', onEditorStyleRefresh);
     document.removeEventListener('dragover', onDocumentDragover);
     document.removeEventListener('drop', onDocumentDrop);
     editorRef.current?.destroy();
@@ -1230,7 +1348,12 @@
               <DesignPanel mainView />
             </div>
           {/if}
-          <div class="editor-container" class:hidden={!!textViewerFile || !!pdfViewerFile || !!designViewerFile} style="--editor-zoom: {zoomState.editor}">
+          <div
+            class="editor-container"
+            class:hidden={!!textViewerFile || !!pdfViewerFile || !!designViewerFile}
+            class:pw-design-mirror={editorDesignMirror && !isIpadHost()}
+            style={editorContainerStyle}
+          >
             {#if activeTab?.versionMode === 'read'}
               <div class="version-banner">{t().app.versionReadOnly}</div>
             {:else if activeTab?.versionMode === 'edit'}
@@ -1441,6 +1564,17 @@
         <span class="status-info" title={t().app.readingTimeTitle}>
           {wordStats.words.toLocaleString()} {t().app.wordsLabel(wordStats.words)} · {t().app.minRead(wordStats.minutes)}
         </span>
+      {/if}
+      {#if hasFileOpen && !isIpadHost()}
+        <button
+          class="status-toggle"
+          class:active={editorDesignMirror}
+          onclick={() => (editorDesignMirror = !editorDesignMirror)}
+          title={t().app.editorDesignTitle}
+          aria-pressed={editorDesignMirror}
+        >
+          {editorDesignMirror ? t().app.editorDesignStyled : t().app.editorDesignPlain}
+        </button>
       {/if}
       {#if hasFileOpen}
         <div class="zoom-status-wrapper">
@@ -1668,6 +1802,24 @@
     scrollbar-gutter: stable;
   }
 
+  .panel-editor :global(.editor-container.pw-design-mirror) {
+    background: var(--desk-bg);
+    padding: 28px 28px 64px;
+  }
+
+  .panel-editor :global(.editor-container.pw-design-mirror .editor) {
+    width: 100%;
+    max-width: var(--ed-page-width, 794px);
+    min-height: calc(100% - 8px);
+    padding: var(--ed-page-pad-y, 56px) var(--ed-page-pad-x, 76px);
+    background: var(--ed-color-bg, var(--paper-bg));
+    color: var(--ed-color-text, var(--text-color));
+    border: 1px solid var(--paper-border);
+    border-radius: 3px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.035);
+    transition: background-color 0.2s ease, max-width 0.2s ease, padding 0.2s ease;
+  }
+
   .version-banner {
     margin: -28px 0 18px;
     padding: 8px 12px;
@@ -1675,6 +1827,11 @@
     background: #f4f1e8;
     color: #6a5a32;
     font-size: 13px;
+  }
+
+  .editor-container.pw-design-mirror .version-banner {
+    max-width: var(--ed-page-width, 794px);
+    margin: 0 auto 14px;
   }
 
   .panel-editor :global(.editor-container.hidden) {

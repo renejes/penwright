@@ -1335,6 +1335,26 @@ function convertNode(
       const table = convertTable(node, baseDir, footnotes, footnoteId, bibEntries);
       elements.push(table.table);
       footnoteId = table.nextFootnoteId;
+      const a = node.attrs ?? {};
+      if (a.figureWrapped || a.figureCaption || a.figureLabel) {
+        const words = refWords(activeCtx?.resolved.lang ?? 'en');
+        const lbl = typeof a.figureLabel === 'string' ? a.figureLabel.trim() : '';
+        const target = lbl ? activeCtx?.labelMap.get(lbl) : undefined;
+        const seq = activeCtx ? ++activeCtx.tableSeq : '';
+        const num = target?.n ?? seq;
+        const capSrc = typeof a.figureCaption === 'string' ? a.figureCaption.trim() : '';
+        const fn: FnState = { footnotes, id: footnoteId };
+        const capSize = Math.max(18, (activeCtx?.resolved.bodySize ?? 22) - 2);
+        const capRuns = capSrc ? parseInlineTypst(capSrc, { italics: true, size: capSize, color: '666666' }, fn) : [];
+        footnoteId = fn.id;
+        elements.push(new Paragraph({
+          style: 'Caption',
+          children: [
+            new TextRun({ text: `${words.table} ${num}`.trim() + (capRuns.length ? ': ' : ''), bold: true, size: capSize, color: '666666' }),
+            ...capRuns,
+          ],
+        }));
+      }
       break;
     }
 
@@ -1375,6 +1395,7 @@ function convertNode(
     case 'typstComment':
       break;
 
+    case 'outline':
     case 'bibliography': {
       // Handled in the main loop — skip here.
       break;
@@ -1559,6 +1580,7 @@ function isIgnorablePreamble(node: TipTapNode): boolean {
 }
 
 function isOutlineBlock(node: TipTapNode): boolean {
+  if (node.type === 'outline') return true;
   if (node.type !== 'typstRawBlock') return false;
   const content = ((node.attrs?.content as string) ?? '').trim();
   return /^#outline\b/.test(content);

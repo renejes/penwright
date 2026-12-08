@@ -9,6 +9,7 @@ import { TypstFootnote } from './typstFootnote';
 import { TypstCitation } from './typstCitation';
 import { TypstReference } from './typstReference';
 import { TypstBibliography } from './typstBibliography';
+import { TypstOutline } from './typstOutline';
 import { TypstPagebreak } from './typstPagebreak';
 import { CitationSuggestion } from './citationSuggestion';
 import { TextColor, Highlight, Underline, Superscript, Subscript, Smallcaps, TextFont, TextSize } from './typstMarks';
@@ -21,6 +22,7 @@ import { MAGAZINE_NODES } from './typstMagazine';
 import { SlashCommands } from './slashCommands';
 import { CommentDecorations } from './commentDecorations';
 import { SearchDecorations } from './searchDecorations';
+import { PageMarkers } from './pageMarkers';
 import { t } from '../../shared/i18n/store.svelte';
 
 /**
@@ -196,6 +198,7 @@ export function createEditor(
       TypstCitation,
       TypstReference,
       TypstBibliography,
+      TypstOutline,
       TypstPagebreak,
       CitationSuggestion,
       TypstTable,
@@ -223,6 +226,7 @@ export function createEditor(
       ImageDropHandler,
       CommentDecorations,
       SearchDecorations,
+      PageMarkers,
     ],
     content: { type: 'doc', content: [{ type: 'paragraph' }] },
     onTransaction: options.onTransaction

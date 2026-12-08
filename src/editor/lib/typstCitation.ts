@@ -1,5 +1,7 @@
 import { Node, type Editor } from '@tiptap/core';
 import { attachFieldPopup } from './fieldPopup';
+import { getCitationEntries, onCitationEntriesUpdate } from './citationSuggestion';
+import { formatEditorCitation } from '../../shared/citationDisplay';
 import { formatCitationPage, pageFieldFromSupplement } from '../../shared/citationPage';
 import { isCitationForm } from '../../shared/citationSyntax';
 import { t } from '../../shared/i18n/store.svelte';
@@ -65,35 +67,31 @@ export const TypstCitation = Node.create({
       dom.className = 'typst-citation';
       dom.contentEditable = 'false';
 
-      const icon = document.createElement('span');
-      icon.className = 'typst-citation-icon';
-      icon.textContent = '@';
-
       const text = document.createElement('span');
       text.className = 'typst-citation-text';
 
-      const formMark = (form: string): string => {
-        const m = t().editorLib;
-        if (form === 'prose') return m.citationFormProse;
-        if (form === 'year') return m.citationFormYear;
-        if (form === 'author') return m.citationFormAuthor;
-        return '';
-      };
-      const paint = (attrs: Record<string, unknown>) => {
-        const citekey = String(attrs.citekey ?? '');
-        const label = String(attrs.label || citekey);
-        const supplement = String(attrs.supplement ?? '');
-        const form = String(attrs.form ?? '');
-        const mark = formMark(form);
-        text.textContent = [label, supplement, mark].filter(Boolean).join(' ');
-        dom.title = form ? `@${citekey} · ${form}` : `@${citekey}`;
+      let attrs = node.attrs;
+      const paint = (currentAttrs: Record<string, unknown>) => {
+        const citekey = String(currentAttrs.citekey ?? '');
+        const label = String(currentAttrs.label ?? '');
+        const supplement = String(currentAttrs.supplement ?? '');
+        const form = String(currentAttrs.form ?? '');
+        const formatted = formatEditorCitation({
+          citekey,
+          fallbackLabel: label,
+          supplement,
+          form,
+          entries: getCitationEntries(),
+        });
+        text.textContent = formatted.text;
+        dom.classList.toggle('typst-citation-unresolved', !formatted.resolved);
+        dom.title = formatted.tooltip;
         dom.setAttribute('data-supplement', supplement);
         dom.setAttribute('data-form', form);
       };
-      paint(node.attrs);
-      let attrs = node.attrs;
+      paint(attrs);
+      const unsubEntries = onCitationEntriesUpdate(() => paint(attrs));
 
-      dom.appendChild(icon);
       dom.appendChild(text);
 
       dom.addEventListener('click', () => {
@@ -203,6 +201,7 @@ export const TypstCitation = Node.create({
           return true;
         },
         destroy() {
+          unsubEntries();
           pagePopup.destroy();
           // A pending dwell timer would otherwise fire against the detached
           // dom (all-zero rect) and pop a mispositioned hover card.

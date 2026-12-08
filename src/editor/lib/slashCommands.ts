@@ -101,8 +101,8 @@ export function getCommands(): SlashItem[] {
           .chain()
           .focus()
           .insertContent({
-            type: 'typstRawBlock',
-            attrs: { content: '#outline()', blockType: 'config' },
+            type: 'outline',
+            attrs: { content: '#outline()' },
           })
           .run(),
     },

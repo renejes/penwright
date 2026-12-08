@@ -12,6 +12,7 @@ import { Table, TableRow, TableCell, TableHeader } from '@tiptap/extension-table
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { selectedRect } from '@tiptap/pm/tables';
 import { shiftTableColumn } from '../../shared/tableParams';
+import { attachFieldPopup } from './fieldPopup';
 import { attachFloating, closeOnOutside, type FloatingHandle } from './popupAnchor';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { Node as PmNode } from '@tiptap/pm/model';
@@ -125,14 +126,105 @@ function rowCommand(editor: Editor, where: 'before' | 'after'): void {
 
 function buildTableDecorations(doc: PmNode, tiptapEditor: Editor): DecorationSet {
   const decorations: Decoration[] = [];
+  let figureOrdinal = 0;
 
   doc.descendants((node, pos) => {
     if (node.type.name === 'table') {
       const endPos = pos + node.nodeSize;
+      const isFig = !!(node.attrs.figureWrapped || node.attrs.figureCaption || node.attrs.figureLabel);
+      const ordinal = isFig ? ++figureOrdinal : 0;
 
       const widget = Decoration.widget(
         endPos,
         (view: EditorView) => {
+          const footer = document.createElement('div');
+          footer.className = 'table-footer';
+
+          const readAttrs = () => {
+            const live = view.state.doc.nodeAt(pos);
+            return (live?.attrs ?? node.attrs) as Record<string, unknown>;
+          };
+
+          const captionBar = document.createElement('button');
+          captionBar.type = 'button';
+          captionBar.className = 'table-caption-bar';
+
+          const paintCaption = (attrs: Record<string, unknown>) => {
+            const wrapped = !!(attrs.figureWrapped || attrs.figureCaption || attrs.figureLabel);
+            captionBar.style.display = wrapped ? '' : 'none';
+            if (!wrapped) return;
+            const cap = String(attrs.figureCaption ?? '').trim();
+            const lbl = String(attrs.figureLabel ?? '').trim();
+            captionBar.replaceChildren();
+
+            const prefix = document.createElement('span');
+            prefix.className = 'table-caption-prefix';
+            prefix.textContent = ordinal > 0
+              ? `${t().editorLib.tableHeader} ${ordinal}${cap ? ':' : ''}`
+              : `${t().editorLib.tableHeader}${cap ? ':' : ''}`;
+            captionBar.appendChild(prefix);
+
+            const text = document.createElement('span');
+            text.className = cap ? 'table-caption-text' : 'table-caption-text table-caption-placeholder';
+            text.textContent = cap || t().editorLib.tableCaptionEmpty;
+            captionBar.appendChild(text);
+
+            if (lbl) {
+              const badge = document.createElement('span');
+              badge.className = 'table-caption-label';
+              badge.textContent = lbl;
+              captionBar.appendChild(badge);
+            }
+          };
+          paintCaption(node.attrs as Record<string, unknown>);
+
+          const makeCaptionPopupConfig = () => {
+            const attrs = readAttrs();
+            return {
+              title: t().editorLib.tableCaptionPopupTitle,
+              fields: [
+                {
+                  key: 'caption',
+                  label: t().editorLib.tableCaptionField,
+                  hint: t().editorLib.tableCaptionHint,
+                  rows: 2,
+                },
+                {
+                  key: 'label',
+                  label: t().editorLib.tableLabelField,
+                  hint: t().editorLib.tableLabelHint,
+                  rows: 1,
+                },
+              ],
+              read: (key: string) =>
+                key === 'label'
+                  ? String(attrs.figureLabel ?? '')
+                  : String(attrs.figureCaption ?? ''),
+              write: (key: string, value: string) => {
+                const live = view.state.doc.nodeAt(pos);
+                if (!live) return;
+                const nextAttrs = { ...live.attrs };
+                if (key === 'label') {
+                  nextAttrs.figureLabel = value.trim().replace(/^<|>$/g, '');
+                } else {
+                  nextAttrs.figureCaption = value;
+                }
+                const hasFigData = !!(
+                  String(nextAttrs.figureCaption ?? '').trim()
+                  || String(nextAttrs.figureLabel ?? '').trim()
+                  || String(nextAttrs.figureParams ?? '').trim()
+                );
+                nextAttrs.figureWrapped = hasFigData;
+                view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, nextAttrs));
+                paintCaption(nextAttrs as Record<string, unknown>);
+              },
+            };
+          };
+
+          const attachedCaptionPopup = attachFieldPopup(captionBar, makeCaptionPopupConfig);
+          openDropdownCleanups.add(() => attachedCaptionPopup.destroy());
+          footer.appendChild(captionBar);
+
           // ── Container (control bar) ──
           const container = document.createElement('div');
           container.className = 'table-controls';
@@ -215,6 +307,19 @@ function buildTableDecorations(doc: PmNode, tiptapEditor: Editor): DecorationSet
               });
               actions.appendChild(btn);
             }
+            // Caption & label editor (works on both bare and figure-wrapped tables)
+            const captionBtn = document.createElement('button');
+            captionBtn.textContent = t().editorLib.tableCaptionMenu;
+            captionBtn.addEventListener('mousedown', (e) => {
+              e.preventDefault();
+              closeDropdown();
+              if (captionBar.style.display === 'none') {
+                captionBar.style.display = '';
+              }
+              attachedCaptionPopup.open();
+            });
+            actions.appendChild(captionBtn);
+
             dropdownEl.appendChild(actions);
 
             // Divider
@@ -283,8 +388,9 @@ function buildTableDecorations(doc: PmNode, tiptapEditor: Editor): DecorationSet
 
           container.appendChild(gear);
           container.appendChild(done);
+          footer.appendChild(container);
 
-          return container;
+          return footer;
         },
         {
           side: 1,
@@ -404,6 +510,52 @@ export const TableParams = Extension.create({
             renderHTML: (attributes) => {
               if (attributes.headerForm !== 'bracket') return {};
               return { 'data-header-form': 'bracket' };
+            },
+          },
+          /**
+           * Optional `#figure(table(...), caption: [...]) <label>` wrapper.
+           * Lets academic tables be edited cell-by-cell with an editable
+           * caption and cross-reference label instead of falling back to a raw
+           * Typst block, while preserving any extra `#figure` parameters verbatim.
+           */
+          figureWrapped: {
+            default: false,
+            parseHTML: (element) => element.getAttribute('data-figure-wrapped') === 'true',
+            renderHTML: (attributes) => {
+              if (!attributes.figureWrapped) return {};
+              return { 'data-figure-wrapped': 'true' };
+            },
+          },
+          figureCaption: {
+            default: '',
+            parseHTML: (element) => element.getAttribute('data-figure-caption') ?? '',
+            renderHTML: (attributes) => {
+              if (!attributes.figureCaption) return {};
+              return { 'data-figure-caption': attributes.figureCaption };
+            },
+          },
+          figureCaptionForm: {
+            default: 'content',
+            parseHTML: (element) => element.getAttribute('data-figure-caption-form') ?? 'content',
+            renderHTML: (attributes) => {
+              if (attributes.figureCaptionForm !== 'string') return {};
+              return { 'data-figure-caption-form': 'string' };
+            },
+          },
+          figureLabel: {
+            default: '',
+            parseHTML: (element) => element.getAttribute('data-figure-label') ?? '',
+            renderHTML: (attributes) => {
+              if (!attributes.figureLabel) return {};
+              return { 'data-figure-label': attributes.figureLabel };
+            },
+          },
+          figureParams: {
+            default: '',
+            parseHTML: (element) => element.getAttribute('data-figure-params') ?? '',
+            renderHTML: (attributes) => {
+              if (!attributes.figureParams) return {};
+              return { 'data-figure-params': attributes.figureParams };
             },
           },
         },

@@ -1,6 +1,6 @@
 # Penwright — aktueller Stand
 
-> **Stand:** 2026-11-30 · App **0.21.3** · `MCP_SETUP_VERSION` **0.45.0** · Typst **0.15.1** · MCP **65 Tools** · SDK `@modelcontextprotocol/server` **2.0.0** · `@cursor/sdk` **1.5.2** (In-App-Agent, nur Mac)
+> **Stand:** 2026-12-08 · App **0.21.5** · `MCP_SETUP_VERSION` **0.45.0** · Typst **0.15.1** · MCP **65 Tools** · SDK `@modelcontextprotocol/server` **2.0.0** · `@cursor/sdk` **1.5.2** (In-App-Agent, nur Mac)
 >
 > Diese Datei ist der **aktuelle** Stand, kein Changelog. Session-Verlauf: [handover.md](handover.md), [done/](done/). Offene Arbeit: [next-steps.md](next-steps.md). Architektur für Agents: [CLAUDE.md](../CLAUDE.md).
 
@@ -87,7 +87,7 @@ Der In-App-Chat auf dem Mac rechnet über das **Cursor-Abo** der nutzenden Perso
 
 ## Was die Mac-App kann
 
-**Schreiben.** WYSIWYG (TipTap/ProseMirror) mit Typst-Knoten: Überschriften, Mathe, Bilder, Tabellen, Zitate, Querverweise, Fußnoten, Magazin-Bausteine, projekt-eigene `#let`-Makros als Karten mit Formular. Live-PDF (pdf.js), Einzelseite oder Doppelseite. Kommentare, Projekt-Suche, Outline mit Drag-to-Reorder. UI Englisch/Deutsch.
+**Schreiben.** WYSIWYG (TipTap/ProseMirror) mit Typst-Knoten: Überschriften mit echter `h1`–`h6`-Hierarchie, Mathe, Bilder, Tabellen inklusive `#figure(table(...), caption: [...]) <label>` mit bearbeitbarer Tabellenunterschrift & Label, Live-`#outline()`-Inhaltsverzeichnis-Karte, ruhige Zitate im Fließtext (`@key` + `#cite`-Formen `prose`/`year`/`author` aus `.bib` formatiert), ruhige Querverweise, hochgestellte Fußnoten (`¹`) mit Tooltip & Klick-Popup, Inline-Kommentare (`//`, `/* */`), Termlisten (`/ Begriff: Definition`), Magazin-Bausteine, projekt-eigene `#let`-Makros als Karten mit Formular sowie optisch beruhigte Rohblöcke für echte Typst-Konstrukte. Live-PDF (pdf.js), Einzelseite oder Doppelseite. Kommentare, Projekt-Suche, Outline mit Drag-to-Reorder. UI Englisch/Deutsch.
 
 **Design.** Themes, Paletten, Layouts, gebündelte OFL-Fonts, parametrische Design-Elemente, Kapitel-Looks. Jede Design-Änderung wird vor dem Behalten kompiliert und bei Fehler zurückgerollt (`shared/safeApply.ts`, App und MCP).
 
@@ -95,9 +95,9 @@ Der In-App-Chat auf dem Mac rechnet über das **Cursor-Abo** der nutzenden Perso
 
 **Quellen.** Direkte Anbindung an **apROPos** (`references.bib` mit `file`-Feld + `apropos-dossier.md`, ganz ohne Zotero) oder verknüpfte Better-BibTeX-Datei (`zotero.bib`), die der Mac beobachtet, solange die App läuft. `@` fragt nach der Seite (`@key[S. 12]`). PDF öffnen folgt dem `file`-Feld in jeder Projekt-`.bib` (`references.bib` / `zotero.bib`), dann dem optionalen Anhangordner, dann der lokalen Zotero-Schnittstelle, dann `sources/`. Auf dem iPad entfällt die lokale Schnittstelle; es zählt der Dateiname in dem einmal gewählten Ordner. `penwright_search_sources` durchsucht alle Paper der Projekt-`.bib`-Dateien, auch ohne Zitat im Text; `penwright_read_source` liest die Fundstelle. Der Textindex liegt unter `.penwright/source-index/`.
 
-**Optik (Mac und iPad-Oberfläche).** Dieselbe Suite wie Sprechblatt und apROPos: Schreibtisch `#f1f2f5`, Seitenleiste `#f8f8fa`, Papier weiß, Tinte `#18181b` / `#52525b` / `#71717a`, Radien 8/12/16. Fokusfarbe Penwright ist Orange `#c2410c` (Hover `#9a3412`, Fläche `#fff7ed`). Toolbar, Startbildschirm und Seitenleiste nutzen Lucide. Die Schreibfläche bleibt ein durchgehendes Weiß. Ein schwebendes Blatt auf Grau wurde ausprobiert und wieder entfernt.
+**Optik (Mac und iPad-Oberfläche).** Dieselbe Suite wie Sprechblatt und apROPos: Schreibtisch `#f1f2f5`, Seitenleiste `#f8f8fa`, Papier weiß, Tinte `#18181b` / `#52525b` / `#71717a`, Radien 8/12/16. Fokusfarbe Penwright ist Orange `#c2410c` (Hover `#9a3412`, Fläche `#fff7ed`). Toolbar, Startbildschirm und Seitenleiste nutzen Lucide. Auf dem Mac startet der Editor in der **Satz-Ansicht**: zentriertes Papierblatt auf `--desk-bg` (Breite & Ränder aus `layout.paper`/`margin`), Live-Design-Spiegel aus `style.json` (bzw. per `styleInference` aus handgeschriebener `style.typ`) inkl. gebündelter OFL-Schriften und Kapitel-Look sowie dezenter Typst-Seitenzahl-Marker (`S. X`) aus dem kompilierten PDF am linken Blattrand. Ein Klick in der Statusleiste (`Satz-Ansicht` / `Manuskript`) schaltet jederzeit zurück auf die schlichte, durchgehend weiße Schreibfläche (Standard auf dem iPad).
 
-**KI — Chat in der App (nur Mac).** `@cursor/sdk` **1.5.2** im Main-Prozess (`src/main/cursorAgentHost.ts`). Der Renderer importiert das SDK nie. **Ansicht → Chat** (`Cmd+J`). Anmeldung unter Einstellungen → Cursor. Mehrere Chats pro Projekt unter `<projekt>/.penwright/cursor-agent/`.
+**KI — Chat in der App (nur Mac).** `@cursor/sdk` **1.5.2** im Main-Prozess (`src/main/cursorAgentHost.ts`). Der Renderer importiert das SDK nie. **Ansicht → Chat** (`Cmd+J`). Einheitliche, abgerundete Composer-Karte im Antigravity-Stil mit automatisch mitwachsendem Eingabefeld, schwebendem `@`-Menü, integriertem `+`/Modus-Modell-Pill, Kontext-Zusammenfassen-Icon und rundem Senden-/Stopp-Button. Anmeldung unter Einstellungen → Cursor. Mehrere Chats pro Projekt unter `<projekt>/.penwright/cursor-agent/`.
 
 Der Antworttext kommt tokenweise und wird als Markdown gezeichnet (Überschriften, Listen, Zitate, Tabellen, Code, fett, kursiv, Links). **Kontext zusammenfassen** ruft `agent.summarize()` auf. Fehlschlag lässt den Verlauf stehen. Eine gekürzte Abschrift wird als Fallback bezeichnet, nicht als volle Zusammenfassung. Reißt die Verbindung ab, steht im Chat „Neuverbinden“.
 
@@ -138,7 +138,7 @@ Die Round-Trip-Baseline ist leer. Das Pixel-Gate hasht **Pixel**, nicht PNG-Byte
 
 ## Distribution
 
-- **macOS / Apple Silicon:** **0.21.3**, Developer ID `Rene Jesser (3LAHNFWNT3)`, nicht notariert (`mac.notarize: false`). DMG: `release/Penwright-0.21.3-arm64.dmg`. Gestreamte Antwort bleibt eine Nachricht. Lose Notiz (Typst oder Markdown) ohne `#include`, der Kontext-Knopf im Chat ist ein Symbol. Grok 4.7 übergibt Kontext, `reasoning_effort` und `fast` aus dem Chat-Menü. Erststart über Rechtsklick → Öffnen.
+- **macOS / Apple Silicon:** **0.21.5**, Developer ID `Rene Jesser (3LAHNFWNT3)`, nicht notariert (`mac.notarize: false`). DMG: `release/Penwright-0.21.5-arm64.dmg`. WYSIWYG-Satz-Ansicht mit Papierblatt-Satzspiegel, Live-Design-Spiegel (inkl. gebündelter OFL-Fonts) und echten PDF-Seitenmarkern, ruhige Fußnoten & Fließtext-Zitate, natives `#outline()` und `#figure(table(...))` mit bearbeitbarer Tabellenunterschrift/Label, Inline-Kommentare & Termlisten, ruhigere Rohblöcke sowie das mitwachsende KI-Chat-Eingabefeld. Erststart über Rechtsklick → Öffnen.
 - **iPad:** Schreibhost **0.21.0** ist am 2026-11-26 auf dem gekoppelten **iPad Air 11 RJ** installiert (`online.penwright.ipad`, Entwicklungsprofil, Team `3LAHNFWNT3`). Kein App-Store-Paket. Der DMG ist nur der Mac. Chat, Typst und der Schreibbaum sind auf dem iPad nicht dabei. Die gemeinsame Oberfläche (Orange, Lucide) schon. Beim ersten Start muss der Entwickler auf dem Gerät vertraut werden: Einstellungen → Allgemein → VPN und Geräteverwaltung.
 - **Windows:** verdrahtet, auf echtem Gerät **nicht** verifiziert.
 - **Linux:** AppImage-Pfad existiert; Claude-Desktop-Wizard n/a.

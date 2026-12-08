@@ -906,10 +906,43 @@ function buildRenderer(rc: RenderCtx) {
         return `<img src="${src}" alt=""${w}>`;
       },
 
-      table: ({ children }: any) => `<table>${kids(children)}</table>`,
+      table: ({ node, children }: any) => {
+        const a = node.attrs ?? {};
+        let inner = kids(children);
+        const isFig = !!(a.figureWrapped || a.figureCaption || a.figureLabel);
+        if (isFig) {
+          // Promote an all-bold first row (written without `table.header`) to
+          // semantic <th> cells with redundant outer <strong> stripped.
+          inner = inner.replace(/^<tr>([\s\S]*?)<\/tr>/, (rowMatch, rowInner: string) => {
+            if (rowInner.includes('<th')) return rowMatch;
+            const cells = [...rowInner.matchAll(/<td>([\s\S]*?)<\/td>/g)];
+            if (cells.length === 0) return rowMatch;
+            const allBold = cells.every((c) => /^<strong>[\s\S]*<\/strong>$/.test(c[1].trim()));
+            if (!allBold) return rowMatch;
+            const ths = cells
+              .map((c) => `<th>${c[1].trim().replace(/^<strong>([\s\S]*)<\/strong>$/, '$1')}</th>`)
+              .join('');
+            return `<tr>${ths}</tr>`;
+          });
+        }
+        const tbl = `<table>${inner}</table>`;
+        if (!isFig) return tbl;
+        rc.tableCounter++;
+        const id = a.figureLabel ? ` id="${escAttr(String(a.figureLabel))}"` : '';
+        const w = refWords(rc.ctx?.lang ?? 'en');
+        const cap = a.figureCaption ? inlineTypstToHtml(String(a.figureCaption), rc) : '';
+        const figcap = figcaptionHtml(w.table, rc.tableCounter, cap, rc);
+        return `<figure class="pw-table-figure"${id}>${tbl}${figcap}</figure>`;
+      },
       tableRow: ({ children }: any) => `<tr>${kids(children)}</tr>`,
-      tableCell: ({ children }: any) => `<td>${kids(children)}</td>`,
-      tableHeader: ({ children }: any) => `<th>${kids(children)}</th>`,
+      tableCell: ({ children }: any) => {
+        const body = kids(children).replace(/^<p>([\s\S]*)<\/p>$/, '$1');
+        return `<td>${body}</td>`;
+      },
+      tableHeader: ({ children }: any) => {
+        const body = kids(children).replace(/^<p>([\s\S]*)<\/p>$/, '$1');
+        return `<th>${body}</th>`;
+      },
 
       // Inline atoms — resolved via the export context (Phase D) ----------------
       typstComment: () => '',
@@ -979,6 +1012,7 @@ function buildRenderer(rc: RenderCtx) {
 
       // Block atoms ------------------------------------------------------------
       pagebreak: () => '', // web has no page break
+      outline: () => '',   // page-based TOC — no web equivalent
       bibliography: () => renderBibliographyHtml(rc),
       typstRawBlock: ({ node }: any) =>
         renderRawBlockHtml(String(node.attrs?.content ?? ''), String(node.attrs?.blockType ?? 'raw'), rc),

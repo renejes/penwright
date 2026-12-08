@@ -167,6 +167,11 @@ function serializeNode(node: TipTapNode): string {
       return (node.attrs?.content as string) ?? '#bibliography("references.bib")';
     }
 
+    // Outline: passthrough — original #outline(...) preserved
+    case 'outline': {
+      return (node.attrs?.content as string) ?? '#outline()';
+    }
+
     // Raw block: passthrough — original Typst code is preserved 1:1
     case 'typstRawBlock': {
       return (node.attrs?.content as string) ?? '';
@@ -394,7 +399,42 @@ function serializeTable(node: TipTapNode): string {
 
   const params = typeof node.attrs?.params === 'string' ? node.attrs.params : '';
   const head = params ? reconcileTableParams(params, numCols) : `columns: ${numCols}`;
-  return `#table(\n  ${head},\n${cellLines.join(',\n')},\n)`;
+  const bareTable = `#table(\n  ${head},\n${cellLines.join(',\n')},\n)`;
+
+  const figureWrapped = node.attrs?.figureWrapped === true;
+  const figureCaption = typeof node.attrs?.figureCaption === 'string' ? node.attrs.figureCaption : '';
+  const figureCaptionForm = node.attrs?.figureCaptionForm === 'string' ? 'string' : 'content';
+  const figureLabel = typeof node.attrs?.figureLabel === 'string' ? node.attrs.figureLabel.trim() : '';
+  const figureParams = typeof node.attrs?.figureParams === 'string' ? node.attrs.figureParams.trim() : '';
+
+  if (!figureWrapped && !figureCaption && !figureLabel && !figureParams) {
+    return bareTable;
+  }
+
+  const indentedTable = bareTable
+    .slice(1)
+    .split('\n')
+    .map((line) => `  ${line}`)
+    .join('\n');
+  const figParts: string[] = [indentedTable];
+  if (figureParams) {
+    figParts.push(
+      figureParams
+        .split('\n')
+        .map((line) => (line.startsWith('  ') ? line : `  ${line}`))
+        .join('\n'),
+    );
+  }
+  if (figureCaption) {
+    if (figureCaptionForm === 'string') {
+      const escaped = figureCaption.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+      figParts.push(`  caption: "${escaped}"`);
+    } else {
+      figParts.push(`  caption: [${figureCaption}]`);
+    }
+  }
+  const suffix = figureLabel ? ` <${figureLabel}>` : '';
+  return `#figure(\n${figParts.join(',\n')},\n)${suffix}`;
 }
 
 /**

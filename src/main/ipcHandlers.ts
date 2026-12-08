@@ -76,12 +76,15 @@ import { planAddChapter, resolveDocumentRoot, noDocumentRootMessage } from '../s
 import { readAgentActivity } from '../shared/sessionState';
 import type { TypstCompiler } from './typstCompiler';
 import {
+  isDesignAdopted,
   planStyleWrites,
   readProjectStyleWithCustom,
   resolveDesignRoot,
   styleTypDir,
   STYLE_TYP_BASENAME,
 } from '../shared/styleWrite';
+import { inferStyleFromTypst } from '../shared/styleInference';
+import { collectStyleSources } from './webExport';
 import { adoptEasyWritingProject, isEasyWritingProject } from '../shared/easyWriting';
 import { getCompiler } from './fileManager';
 import {
@@ -1137,13 +1140,33 @@ export function setupIPC(): void {
     // backfill of a hand-edited custom block, so neither side can silently
     // drop what the other would have preserved.
     const style = readProjectStyleWithCustom(appState.projectDir, appState.currentFilePath);
+    const initialized = hasProjectStyle(appState.projectDir);
+    const rootFilePath = resolveStyleRootFile();
+
+    // Visual style mirrored into the WYSIWYG editor: use the project's real
+    // tokens when design-adopted, otherwise infer them from hand-written
+    // style.typ / root preamble so custom templates also look faithful.
+    let visualStyle: ProjectStyle | null = null;
+    if (isDesignAdopted(appState.projectDir, appState.currentFilePath) && initialized) {
+      visualStyle = style;
+    } else {
+      try {
+        const rootText = fs.existsSync(rootFilePath) ? fs.readFileSync(rootFilePath, 'utf-8') : '';
+        const sources = [rootText, ...collectStyleSources(appState.projectDir, rootText)].filter(Boolean);
+        if (sources.length > 0) {
+          const inf = inferStyleFromTypst(sources);
+          if (inf.confident) visualStyle = sanitizeProjectStyle(inf.style);
+        }
+      } catch { /* fall back to neutral editor hierarchy */ }
+    }
 
     return {
       style,
-      initialized: hasProjectStyle(appState.projectDir),
+      visualStyle,
+      initialized,
       // The design home — shown in the Design panel so the user knows global
       // style always targets this file, never the open chapter.
-      rootFile: path.basename(resolveStyleRootFile()),
+      rootFile: path.basename(rootFilePath),
     };
   });
 

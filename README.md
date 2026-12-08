@@ -7,7 +7,7 @@
 A WYSIWYG editor for [Typst](https://typst.app) documents — on the Mac, and for writing on the iPad.
 From academic theses to design-grade magazines, brochures and reports.
 
-![version](https://img.shields.io/badge/version-0.21.3-3b6ea5)
+![version](https://img.shields.io/badge/version-0.21.5-3b6ea5)
 ![platform](https://img.shields.io/badge/macOS-Apple%20Silicon-111111?logo=apple)
 ![iPad](https://img.shields.io/badge/iPad-writing%20host-111111?logo=apple)
 ![license](https://img.shields.io/badge/license-PolyForm%20Strict%201.0.0-3fa45b)
@@ -127,8 +127,13 @@ preview and export still work. Cursor IDE and Claude remain optional under
 ## Features on the Mac
 
 **Writing**
-- WYSIWYG editor (TipTap / ProseMirror) with custom Typst nodes — headings, math, figures,
-  tables, citations, cross-references, footnotes, magazine building blocks
+- WYSIWYG editor (TipTap / ProseMirror) with custom Typst nodes — headings (`h1`–`h6` hierarchy),
+  math, figures, tables (including `#figure(table(...), caption: [...]) <label>` with editable
+  caption & label), live `#outline()` TOC card, quiet inline citations (`@key` + `#cite` forms),
+  cross-references, superscript footnotes, inline comments, term lists, magazine building blocks
+- **Styled / Plain view toggle** in the status bar: mirrors the project's `style.json` (or inferred
+  `style.typ`) fonts, heading scale, colors, paper sheet geometry, and real Typst PDF page-number
+  markers (`p. 4` / `S. 4`) beside headings — or switches back to a full-bleed neutral canvas
 - Live PDF preview (pdf.js), single page or 2-up spread, that stays usable on 100+ pages
 - Comments, project-wide find/replace, citation backlinks, a draggable outline, source-PDF
   preview on citation hover
@@ -137,7 +142,7 @@ preview and export still work. Cursor IDE and Claude remain optional under
   copying them into `sources/`, and the in-app agent can search every paper in the project's
   `.bib` files (`penwright_search_sources`) as well as read `apropos-dossier.md`
 - Bilingual UI (English + German), switchable at runtime
-- Same suite surfaces as Sprechblatt and apROPos (desk, sidebar, white paper). Penwright’s focus colour is orange (`#c2410c`). Toolbar, start screen and sidebar use Lucide. The writing surface stays one white field.
+- Same suite surfaces as Sprechblatt and apROPos (desk, sidebar, white paper). Penwright’s focus colour is orange (`#c2410c`). Toolbar, start screen and sidebar use Lucide.
 
 **Design**
 - Themes, palettes, layouts, bundled OFL fonts, parametric design elements, per-chapter
@@ -182,8 +187,8 @@ The in-app User Guide is `documentation/handbook.md` (English) and
 
 ## Status
 
-Pre-release **0.21.3**. macOS / Apple Silicon (`Penwright-0.21.3-arm64.dmg`), Developer-ID signed, not notarized. First launch may need
-Finder → right-click → Open. A streamed reply stays one message. A loose note (Typst or Markdown) can be created without entering the manuscript, and the context-summarize control is an icon. Grok 4.7 in the in-app chat takes context, thinking effort, and Fast from the model menu.
+Pre-release **0.21.5**. macOS / Apple Silicon (`Penwright-0.21.5-arm64.dmg`), Developer-ID signed, not notarized. First launch may need
+Finder → right-click → Open. Styled WYSIWYG sheet view with live `style.json`/`style.typ` design mirror, bundled OFL fonts, real PDF page markers beside headings, quiet superscript footnotes and prose-formatted citations, native `#outline()` TOC card and editable `#figure(table(...))` captions/labels, calmer raw blocks, and an auto-growing in-app chat composer.
 
 The iPad writing host installed on the paired **iPad Air 11** is still **0.21.0** (development
 profile, not the App Store). Same editor and orange suite. Chat, Typst and the draft tree

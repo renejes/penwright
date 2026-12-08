@@ -511,8 +511,8 @@ function parseBlock(block: string): TipTapNode | TipTapNode[] | null {
     return { type: 'image', attrs: imageAttrs };
   }
 
-  // 7.5. Table: #table(columns: N, [...], ...)
-  const tableNode = parseTable(block);
+  // 7.5. Table: #table(columns: N, [...], ...) or #figure(table(...), caption: [...]) <label>
+  const tableNode = parseTable(block) ?? parseTableFigure(block);
   if (tableNode) {
     return tableNode;
   }
@@ -534,6 +534,20 @@ function parseBlock(block: string): TipTapNode | TipTapNode[] | null {
   if (block.trimStart().startsWith('#bibliography(')) {
     return {
       type: 'bibliography',
+      attrs: { content: block },
+    };
+  }
+
+  // 7.75. Outline: #outline(...)
+  const outlineCall = parseMacroCall(block);
+  if (
+    outlineCall
+    && outlineCall.name === 'outline'
+    && outlineCall.bodyStart === null
+    && block.slice(outlineCall.end).trim() === ''
+  ) {
+    return {
+      type: 'outline',
       attrs: { content: block },
     };
   }
@@ -1226,6 +1240,88 @@ function parseTable(block: string): TipTapNode | null {
   if (rows.length === 0) return null;
 
   return { type: 'table', attrs: { params, headerForm }, content: rows };
+}
+
+/**
+ * Unwraps `#figure(table(...), caption: [...]) <label>` into an editable
+ * TipTap `table` node with figure metadata (`figureWrapped`, `figureCaption`,
+ * `figureCaptionForm`, `figureLabel`, `figureParams`).
+ *
+ * Refuses generously whenever the inner table cannot round-trip cleanly, when
+ * the caption is an arbitrary expression, or when wrapper comments would be
+ * dropped — keeping the whole block verbatim as `typstRawBlock`.
+ */
+function parseTableFigure(block: string): TipTapNode | null {
+  const trimmed = block.trim();
+  if (!trimmed.startsWith('#figure(')) return null;
+
+  const lblMatch = trimmed.match(/^(#figure\([\s\S]*\))\s*<([a-zA-Z0-9_.:-]+)>\s*$/);
+  const callSrc = lblMatch ? lblMatch[1] : trimmed;
+  const figureLabel = lblMatch ? lblMatch[2] : '';
+
+  const parsed = parseMacroCall(callSrc);
+  if (!parsed || parsed.name !== 'figure' || parsed.bodyStart !== null) return null;
+  if (callSrc.slice(parsed.end).trim() !== '') return null;
+
+  const positional = parsed.args.filter((a) => a.name === null);
+  const named = parsed.args.filter((a) => a.name !== null);
+  if (positional.length !== 1) return null;
+
+  const bodyArg = positional[0];
+  const bodyTrimmed = bodyArg.raw.trim();
+  if (!bodyTrimmed.startsWith('table(')) return null;
+
+  // Never drop comments that sit in the `#figure(...)` wrapper outside the table.
+  const outsideTable = callSrc.slice(0, bodyArg.fullStart) + callSrc.slice(bodyArg.fullEnd);
+  if (outsideTable.includes('//') || outsideTable.includes('/*')) return null;
+
+  // Dedent the inner `table(...)` by the indent of the line it starts on so
+  // multi-line `params` don't accumulate 2 extra spaces on every round-trip
+  // when `serializeTable` re-indents `table(...)` inside `#figure(...)`.
+  const lineStart = callSrc.lastIndexOf('\n', bodyArg.fullStart) + 1;
+  const linePrefix = callSrc.slice(lineStart, bodyArg.fullStart).match(/^[ \t]*/)?.[0] ?? '';
+  const dedentedBody = linePrefix
+    ? bodyTrimmed
+        .split('\n')
+        .map((line, i) => (i > 0 && line.startsWith(linePrefix) ? line.slice(linePrefix.length) : line))
+        .join('\n')
+    : bodyTrimmed;
+
+  const tableNode = parseTable(`#${dedentedBody}`);
+  if (!tableNode) return null;
+
+  let figureCaption = '';
+  let figureCaptionForm: 'content' | 'string' = 'content';
+  const extraParams: string[] = [];
+
+  for (const arg of named) {
+    if (arg.name === 'caption') {
+      if (arg.kind === 'content') {
+        figureCaption = callSrc.slice(arg.innerStart, arg.innerEnd);
+        figureCaptionForm = 'content';
+      } else if (arg.kind === 'string') {
+        const inner = callSrc.slice(arg.innerStart, arg.innerEnd);
+        figureCaption = inner.replace(/\\(["\\])/g, '$1');
+        figureCaptionForm = 'string';
+      } else {
+        return null; // expression caption — keep raw verbatim
+      }
+    } else {
+      extraParams.push(callSrc.slice(arg.fullStart, arg.fullEnd).trim());
+    }
+  }
+
+  return {
+    ...tableNode,
+    attrs: {
+      ...tableNode.attrs,
+      figureWrapped: true,
+      figureCaption,
+      figureCaptionForm,
+      figureLabel,
+      figureParams: extraParams.join(',\n  '),
+    },
+  };
 }
 
 /**

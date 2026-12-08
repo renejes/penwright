@@ -83,6 +83,8 @@ export interface FieldPopupOptions {
 export interface FieldPopupHandle {
   /** Unwires everything. The node view MUST call this in `destroy()`. */
   destroy: () => void;
+  /** Opens (or toggles) the popup programmatically. */
+  open: () => void;
   /**
    * Closes an open popup without unwiring.
    *
@@ -221,6 +223,7 @@ export function attachFieldPopup(dom: HTMLElement, options: () => FieldPopupOpti
   const onClick = (e: MouseEvent): void => { e.preventDefault(); e.stopPropagation(); open(); };
   dom.addEventListener('click', onClick);
   return {
+    open,
     close,
     destroy: () => { close(); dom.removeEventListener('click', onClick); },
   };

@@ -138,7 +138,22 @@ export const editorLib: EditorLibMessages = {
   tableAddRow: '+ Zeile darunter',
   tableRemoveColumn: '− Spalte',
   tableRemoveRow: '− Zeile',
+  tableCaptionMenu: 'Tabellenunterschrift…',
+  tableCaptionPopupTitle: 'Tabellenunterschrift',
+  tableCaptionField: 'Beschriftung',
+  tableCaptionHint: 'Erscheint im PDF und Export an der Tabelle.',
+  tableCaptionEmpty: 'Tabellenunterschrift hinzufügen…',
+  tableLabelField: 'Label',
+  tableLabelHint: 'Optional, z. B. tbl:ergebnisse (zitierbar mit @tbl:ergebnisse)',
   tableDelete: 'Tabelle löschen',
+
+  // Outline (#outline)
+  outlineHeader: 'Inhaltsverzeichnis',
+  outlineFromChapters: 'Wird beim Satz automatisch aus allen Kapiteln gefüllt.',
+  outlinePopupTitle: 'Inhaltsverzeichnis',
+  outlineCodeLabel: 'Typst-Aufruf',
+  outlineCodeHint: 'z. B. #outline(title: [Inhalt], depth: 3)',
+  outlineEditTooltip: 'Optionen bearbeiten',
 
   // Bibliography
   bibliographyHeader: 'Literaturverzeichnis',

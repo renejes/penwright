@@ -1,7 +1,7 @@
 # Penwright Desktop — Handbuch
 
-> **Version:** 0.21.3 (Pre-Release)
-> **Letzte Aktualisierung:** 2026-11-17
+> **Version:** 0.21.5 (Pre-Release)
+> **Letzte Aktualisierung:** 2026-12-08
 > **English version:** [handbook.md](handbook.md)
 
 ---
@@ -130,7 +130,7 @@ Der Toolbar-**＋**-Button und das Slash-Menü speisen sich aus **derselben List
 | `/Codeblock` | Generischer Code-Block (für Code-Beispiele im Text) |
 | `/Trennlinie` | Horizontale Linie |
 | `/Seitenumbruch` | Neue Seite beginnen |
-| `/Inhaltsverzeichnis` | Fügt `#outline()` ein |
+| `/Inhaltsverzeichnis` | Fügt `#outline()` als Live-Inhaltsverzeichnis-Karte ein |
 | `/Formel` | Typst-Formelblock |
 | `/Typst-Code` | Roher Typst-Block — für `#set` / `#show` / Farben etc. Verlassen mit **✓ Fertig**, `Esc` oder `Cmd+Enter` |
 | `/Bild` | Bild einfuegen |
@@ -171,13 +171,36 @@ Eine Änderung ersetzt genau den einen Wert, den du geändert hast. Alles andere
 
 **Manche Blöcke bleiben absichtlich Code.** Ist ein Block nicht ein ganzer Aufruf, den Penwright sicher lesen kann — zwei Aufrufe in einem Block, eine offene Klammer, etwas, das sich nicht unverändert zurückschreiben lässt — behält er das schlichte Textfeld. Das ist Absicht: Ein Formular über einem Block, den der Editor nur halb versteht, würde irgendwann an der falschen Stelle hineinschreiben.
 
-### Tabellen
+### Satz-Ansicht & Manuskript-Modus
 
-Eine `#table(...)` im Dokument öffnet sich als **echte Tabelle, in die du tippen kannst**. Klick in eine Zelle und bearbeite sie wie jeden anderen Text. Die kleine Leiste unter der Tabelle hat ein Zahnrad zum Hinzufügen und Entfernen von Zeilen und Spalten (und zum Löschen der Tabelle) sowie einen **✓ Fertig**-Knopf, der den Cursor zurück in den Text darunter setzt.
+Auf dem Mac startet der Editor in der **Satz-Ansicht** (umschaltbar per Klick auf **Satz-Ansicht / Manuskript** in der Statusleiste neben dem Zoom):
 
-Die Gestaltung der Tabelle selbst — Spaltenbreiten, Ausrichtung, Hintergrundfarben, Linien, Innenabstände — bleibt **genau so, wie sie geschrieben wurde**, und wird nie neu erzeugt. Penwright macht den *Inhalt* bearbeitbar und lässt das Design in Ruhe. Genau darum geht es: In einer Preistabelle willst du den Preis ändern.
+- **Papierblatt-Satzspiegel:** Der Text liegt auf einem zentrierten Blatt über dem Schreibtisch-Hintergrund; Breite und Seitenränder richten sich nach dem eingestellten Papierformat (`a4`, `a5`, Querformat, …) und `margin`. Beim Zoomen skaliert das ganze Blatt proportional mit.
+- **Live-Design-Spiegel:** Schriften (inkl. der 7 gebündelten OFL-Familien in allen Schnitten), Überschriften-Hierarchie (`h1`–`h6`), Zeilenabstand, Absatzabstand, Erstzeileneinzug, Blocksatz, Papier-/Textfarben, Blockzitate, Codeblöcke und Tabellen folgen live deiner `style.json` (und bei handgeschriebenen Projekten per automatischer Erkennung deiner `style.typ`) — inklusive aktivem **Kapitel-Look**.
+- **Echte Seitenzahl-Marker:** Nach jeder Typst-Kompilierung liest Penwright die tatsächlichen Seitenzahlen aus dem PDF und zeigt neben passenden Überschriften im linken Blattrand dezent `S. 1`, `S. 4`, … an (ohne künstliche Seitenumbrüche vorzutäuschen).
+- **Manuskript-Modus:** Ein Klick schaltet auf die durchgehend weiße Schreibfläche mit klarer Standard-Typografie zurück (auf dem iPad immer aktiv).
 
-**Manche Tabellen bleiben absichtlich ein Code-Block.** Macht eine Tabelle etwas, das Penwright nicht unverändert zurückgeben kann — per Ausdruck berechnete Spaltenbreiten, eine Zelle über mehrere Spalten, eine Zelle, deren Inhalt sich nicht exakt reproduzieren ließ —, bleibt die ganze Tabelle Typst-Quelltext. Sie als bearbeitbare Tabelle zu zeigen, hieße zu riskieren, beim nächsten Speichern still einen Teil davon zu verlieren.
+### Rohblöcke — wann bleibt etwas Code?
+
+Penwright versucht, so viel wie möglich ruhig direkt im Fließtext oder als native Karte darzustellen, und greift nur noch dann zum **Typst-Rohblock**, wenn ein Konstrukt nicht verlustfrei editierbar abgebildet werden kann:
+
+- **Direkt im Fließtext (kein Rohblock mehr):** Zitate (`@key`, `@key[S. 12]` sowie `#cite(<key>, form: "prose" | "year" | "author")`), Querverweise (`@fig:…`, `@tbl:…`), Inline-Kommentare (`// …`, `/* … */`), Definitions-/Termlisten (`/ Begriff: Beschreibung`), hochgestellte Fußnoten (`¹`) sowie `#text(font: …, size: …, fill: …)[…]`.
+- **Als eigene WYSIWYG-Karten/Blöcke:** `#outline(...)` als klickbare **Live-Inhaltsverzeichnis-Karte** (mit `⚙` für Titel/Tiefe), `#bibliography(...)` als Literaturvorschau, `#table(...)` **und** `#figure(table(...), caption: [...]) <label>` als bearbeitbare Tabelle, einzelne `#v(…)` als schmaler Abstand sowie projekteigene `#let`-Makroaufrufe als **Baustein-Karte**.
+- **Bewusst als ruhiger Rohblock erhalten:** Formeln (`$ … $`), globale Layout-/Konfigurationsregeln (`#set`, `#show`, `#import`, `#include`, `#let`), Kommentar-Blöcke, komplexe Tabellen (z. B. `table.cell(colspan: …)` oder Ausdrucks-Captions) sowie Blöcke mit mehreren gemischten Aufrufen. Jeder Rohblock trägt eine sprechende Bezeichnung (z. B. *Formel*, *Kapitel eingebunden*, *Seiteneinrichtung*) und wird 1:1 unverändert zurückgeschrieben.
+
+### Tabellen (inkl. `#figure(table(...))`)
+
+Eine `#table(...)` **oder** eine beschriftete `#figure(table(...), caption: [...]) <tbl:…>` öffnet sich als **echte Tabelle, in die du zellenweise tippen kannst**. Klick in eine Zelle und bearbeite sie wie jeden anderen Text.
+
+- **Tabellenunterschrift & Label:** Ist die Tabelle in `#figure(...)` gekapselt, erscheint darunter direkt die zentrierte Tabellenunterschrift (`Tabelle 1: …`) samt optionalem Label-Badge (`tbl:…`). Ein Klick darauf — oder der Punkt **Tabellenunterschrift…** im Zahnradmenü (`⚙`) — öffnet das Bearbeitungs-Popup, mit dem du auch jede normale Tabelle nachträglich beschriften und per `@tbl:…` referenzierbar machen kannst.
+- **Zahnrad & ✓ Fertig:** Die kleine Leiste unter der Tabelle bietet Zeilen/Spalten hinzufügen & entfernen, Tabellenunterschrift bearbeiten, Tabelle löschen sowie **✓ Fertig**, um den Cursor darunter im Fließtext fortzusetzen.
+- **Gestaltung bleibt unberührt:** Spaltenbreiten, Ausrichtung, Füllfarben, Linien, Innenabstände und zusätzliche `#figure`-Parameter (`placement:`, …) bleiben **genau so, wie sie geschrieben wurden**. Nur die Spaltenzahl passt Penwright an, wenn du tatsächlich Spalten hinzufügst oder löschst.
+
+**Manche Tabellen bleiben absichtlich ein Rohblock.** Nutzt eine Tabelle Konstrukte, die nicht verlustfrei abbildbar sind — etwa per Ausdruck berechnete Spaltenbreiten, `table.cell(colspan: …)`, eine Ausdrucks-Caption oder Wrapper-Kommentare außerhalb von `table(...)` —, bleibt der gesamte Block Typst-Quelltext.
+
+### Inhaltsverzeichnis (`#outline`)
+
+Ein `#outline(...)` (auch über `/Inhaltsverzeichnis` oder **＋**) erscheint als **ruhige Inhaltsverzeichnis-Karte** mit dem konfigurierten Titel (`title: [...]`) und einer Live-Vorschau der Überschriften im offenen Dokument (Klick springt direkt zur Überschrift). In einer Hauptdatei, die nur Kapitel per `#include` einbindet, zeigt die Karte den Hinweis, dass das Verzeichnis beim Satz automatisch aus allen Kapiteln entsteht. Über das `⚙`-Symbol rechts oben bearbeitest du den Typst-Aufruf (`title:`, `depth:`, `target:`, …), ohne ihn neu schreiben zu müssen.
 
 ### Multi-Tab Editor
 
@@ -205,13 +228,13 @@ Die Gestaltung der Tabelle selbst — Spaltenbreiten, Ausrichtung, Hintergrundfa
 
 Bilder werden automatisch in `assets/` kopiert und als `#image("assets/...")` eingefuegt. Bilder, die bereits im Projekt liegen, werden nicht dupliziert.
 
-### Citation Autocomplete
+### Zitate im Fließtext & Autocomplete
 
 Tippe `@` im Editor -> Dropdown mit allen Quellen aus den `.bib`-Dateien:
-- Filterbar nach Citekey, Autor, Titel, Jahr
-- Klick fuegt `@citekey` als Citation-Node ein
-- Citations werden automatisch beim Datei-OEffnen geladen
-- Funktioniert auch mit Zotero-verknuepften `.bib`-Dateien
+- Filterbar nach Citekey, Autor, Titel, Jahr — optional direkt mit Seitenzahl (`@key[S. 12]`)
+- **Ruhige Darstellung im Text:** Gelöste Zitate werden direkt wie im fertigen Text aus der `.bib` angezeigt — z. B. `(Müller, 2024, S. 12)`, `Müller (2024)` bei `form: "prose"`, `2024` bei `form: "year"` oder `Müller` bei `form: "author"`. Nur eine feine gepunktete Linie deutet das aktive Zitat an; Klick öffnet das Popup für Seitenzahl und Form (`prose`/`year`/`author`), Rechtsklick sucht alle Fundstellen im Projekt.
+- Unbekannte Keys erscheinen als `@citekey`, damit fehlende `.bib`-Einträge sofort auffallen.
+- Funktioniert mit **apROPos** (`references.bib`) und Zotero-verknüpften `.bib`-Dateien (`zotero.bib`).
 
 ### Inline Source Preview
 
@@ -337,7 +360,7 @@ In beiden Faellen wird eine leere Fussnote an der Cursor-Position eingefuegt und
 
 **In der Source:** `#footnote[Dein Text]` — wird vom Typst-Compiler nummeriert und positioniert.
 
-**Im Editor:** kleine hochgestellte Markierung mit Preview-Text (erste ~30 Zeichen). Echte Nummer + Position-am-Seitenende erscheinen erst in der PDF-Preview rechts (400 ms Compile-Debounce).
+**Im Editor:** eine dezente, hochgestellte Ziffer (`¹`, `²`, …) direkt im Fließtext — ohne den Satz optisch zu unterbrechen. Beim Überfahren zeigt der Tooltip den Fußnotentext direkt an; ein Klick öffnet das Bearbeitungs-Popup. Echte Seitenplatzierung und Endnummerierung erscheinen in der PDF-Vorschau rechts.
 
 ---
 
@@ -796,11 +819,12 @@ Das Panel ist nur so breit wie der Editor. Die PDF-Vorschau bleibt vollhoehe.
 
 ### Eine Nachricht schreiben
 
-- **Enter** sendet, **Shift+Enter** eine neue Zeile.
-- **+** neben dem Composer haengt Dateien an (Bilder, PDFs, `.typ`, …). Mit **@** nennst du ein Kapitel oder eine Datei im Projekt.
-- Rechtsklick auf eine Markierung → **In Chat einfügen**, dann beschreiben, was *dort* passieren soll.
-- **Agent** arbeitet am Projekt (der normale Modus). **Plan** denkt zuerst.
-- Laeuft eine Antwort, bricht **Stopp** sie ab. Es laeuft immer nur eine Antwort gleichzeitig.
+- Das Eingabefeld sitzt in einer gemeinsamen, abgerundeten Composer-Karte und **wächst beim Tippen automatisch mit** (ab etwa der Hälfte der Chat-Höhe scrollt es intern weiter).
+- **Enter** sendet, **Shift+Enter** fügt eine neue Zeile ein.
+- **+** links in der Eingabekarte hängt Dateien an (Bilder, PDFs, `.typ`, …). Mit **@** öffnet sich direkt über der Karte ein Auswahlmenü für Kapitel oder Dateien im Projekt.
+- Das **Modus-/Modell-Dropdown** (`Agent · Modell ▾`) wählt Modus (**Agent** arbeitet direkt am Projekt, **Plan** denkt zuerst), Modell, Tempo und Thinking-Aufwand.
+- Rechts in der Eingabekarte sitzen das **Kontext-Zusammenfassen**-Symbol und der runde **Senden- (`↑`) bzw. Stopp-Button (`■`)**. Während einer laufenden Antwort kannst du bereits eine Rückmeldung eintippen und per **Nachreichen** einreihen.
+- Rechtsklick auf eine Markierung im Editor → **In Chat einfügen**, um genau diese Textstelle an deine Nachricht anzuheften.
 
 Der Editor aktualisiert sich, wenn Dateien auf der Platte aendern — derselbe Watcher wie bei Cursor IDE oder Claude. Design-Aenderungen gehen weiter durch Kompilieren-dann-Behalten; ein kaputter Look wird zurueckgerollt. KI-Edits landen auf demselben Undo-Stapel wie jeder andere Agent (**Verlauf & Wiederherstellen → KI-Aenderungen**).
 

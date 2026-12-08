@@ -146,7 +146,22 @@ export const editorLib = {
   tableAddRow: '+ Row below',
   tableRemoveColumn: '− Column',
   tableRemoveRow: '− Row',
+  tableCaptionMenu: 'Table caption…',
+  tableCaptionPopupTitle: 'Table caption',
+  tableCaptionField: 'Caption',
+  tableCaptionHint: 'Appears with the table in the PDF and exports.',
+  tableCaptionEmpty: 'Add table caption…',
+  tableLabelField: 'Label',
+  tableLabelHint: 'Optional, e.g. tbl:results (referenced via @tbl:results)',
   tableDelete: 'Delete Table',
+
+  // Outline (#outline)
+  outlineHeader: 'Table of Contents',
+  outlineFromChapters: 'Populated automatically from all chapters when typeset.',
+  outlinePopupTitle: 'Table of Contents',
+  outlineCodeLabel: 'Typst directive',
+  outlineCodeHint: 'e.g. #outline(title: [Contents], depth: 3)',
+  outlineEditTooltip: 'Edit outline options',
 
   // Bibliography
   bibliographyHeader: 'Bibliography',

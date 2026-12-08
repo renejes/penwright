@@ -41,7 +41,9 @@
     liveContent: () => string | undefined;
   } = $props();
 
+  let panelEl: HTMLElement | undefined = $state();
   let threadEl: HTMLDivElement | undefined = $state();
+  let composerEl: HTMLTextAreaElement | undefined = $state();
   /** Follow new output only while the reader is already at the bottom. */
   let stickToBottom = true;
   let scrollingSelf = false;
@@ -220,6 +222,45 @@
     void dispatch(next);
   });
 
+  function syncComposerHeight(): void {
+    const el = composerEl;
+    if (!el) return;
+    const prevScrollTop = el.scrollTop;
+    el.style.height = '0px';
+    const panelHeight = panelEl?.clientHeight ?? 0;
+    const maxHeight = panelHeight > 0
+      ? Math.max(76, Math.min(260, Math.floor(panelHeight * 0.52)))
+      : 220;
+    const scrollH = el.scrollHeight;
+    const next = Math.max(36, Math.min(scrollH, maxHeight));
+    el.style.height = `${next}px`;
+    const overflows = scrollH > maxHeight;
+    el.style.overflowY = overflows ? 'auto' : 'hidden';
+    if (overflows) el.scrollTop = prevScrollTop;
+    if (threadEl && untrack(() => stickToBottom)) {
+      scrollingSelf = true;
+      threadEl.scrollTop = threadEl.scrollHeight;
+      scrollingSelf = false;
+    }
+  }
+
+  $effect(() => {
+    void chatUi.draft;
+    void hasProject;
+    void loggedIn;
+    void expired;
+    void composerEl;
+    queueMicrotask(syncComposerHeight);
+  });
+
+  $effect(() => {
+    const target = panelEl;
+    if (!target || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => syncComposerHeight());
+    ro.observe(target);
+    return () => ro.disconnect();
+  });
+
   function onThreadScroll(): void {
     if (!threadEl || scrollingSelf) return;
     stickToBottom = threadEl.scrollHeight - threadEl.scrollTop - threadEl.clientHeight <= 48;
@@ -288,6 +329,7 @@
       chatUi.pendingFiles = [...chatUi.pendingFiles, file];
     }
     mentionIndex = 0;
+    composerEl?.focus();
   }
 
   function mentionsFromDraft(): ChatFileRef[] {
@@ -607,7 +649,7 @@
 
 <svelte:window onpointerdown={onWindowPointer} />
 
-<aside class="chat-panel" aria-label={t().chat.title}>
+<aside class="chat-panel" bind:this={panelEl} aria-label={t().chat.title}>
   <header class="chat-header">
     <strong>{t().chat.title}</strong>
     {#if loggedIn && hasProject && !expired}
@@ -700,28 +742,6 @@
     {/key}
 
     <div class="chat-composer">
-      {#if chatUi.pendingAnchors.length || chatUi.pendingFiles.length || chatUi.pendingAttachments.length}
-        <ul class="chat-chips">
-          {#each chatUi.pendingAttachments as chip, i (chip.path)}
-            <li>
-              <span title={chip.path}>{chip.name}</span>
-              <button type="button" onclick={() => removeAttachment(i)} aria-label={t().chat.removeChip}>×</button>
-            </li>
-          {/each}
-          {#each chatUi.pendingFiles as chip, i (chip.file)}
-            <li>
-              <span title={chip.file}>@{chip.label}</span>
-              <button type="button" onclick={() => removeFileChip(i)} aria-label={t().chat.removeChip}>×</button>
-            </li>
-          {/each}
-          {#each chatUi.pendingAnchors as chip, i (i)}
-            <li>
-              <span title={chip.selectionText}>{chipPreview(chip.selectionText)}</span>
-              <button type="button" onclick={() => removeChip(i)} aria-label={t().chat.removeChip}>×</button>
-            </li>
-          {/each}
-        </ul>
-      {/if}
       {#if mentionQuery !== null}
         <ul class="chat-mentions" role="listbox">
           {#if mentionHits.length === 0}
@@ -739,12 +759,6 @@
           {/if}
         </ul>
       {/if}
-      <textarea
-        bind:value={chatUi.draft}
-        placeholder={chatUi.streaming ? t().chat.composerPlaceholderBusy : t().chat.composerPlaceholder}
-        rows="3"
-        onkeydown={onComposerKey}
-      ></textarea>
       {#if chatUi.connection.startsWith('reconnecting')}
         <p class="chat-connection">{t().chat.connectionReconnecting(Number(chatUi.connection.split(':')[1] ?? '1'))}</p>
       {/if}
@@ -765,103 +779,173 @@
           </div>
         </div>
       {/if}
+      <div class="chat-composer-box">
+        {#if chatUi.pendingAnchors.length || chatUi.pendingFiles.length || chatUi.pendingAttachments.length}
+          <ul class="chat-chips">
+            {#each chatUi.pendingAttachments as chip, i (chip.path)}
+              <li>
+                <span title={chip.path}>{chip.name}</span>
+                <button type="button" onclick={() => removeAttachment(i)} aria-label={t().chat.removeChip}>×</button>
+              </li>
+            {/each}
+            {#each chatUi.pendingFiles as chip, i (chip.file)}
+              <li>
+                <span title={chip.file}>@{chip.label}</span>
+                <button type="button" onclick={() => removeFileChip(i)} aria-label={t().chat.removeChip}>×</button>
+              </li>
+            {/each}
+            {#each chatUi.pendingAnchors as chip, i (i)}
+              <li>
+                <span title={chip.selectionText}>{chipPreview(chip.selectionText)}</span>
+                <button type="button" onclick={() => removeChip(i)} aria-label={t().chat.removeChip}>×</button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        <textarea
+          bind:this={composerEl}
+          bind:value={chatUi.draft}
+          class="chat-input"
+          placeholder={chatUi.streaming ? t().chat.composerPlaceholderBusy : t().chat.composerPlaceholder}
+          rows="1"
+          oninput={syncComposerHeight}
+          onkeydown={onComposerKey}
+        ></textarea>
         <div class="chat-composer-bar">
-        <div class="chat-bar-left">
-          <div class="chat-menu" bind:this={menuRoot}>
-          <button
-            type="button"
-            class="chat-menu-toggle"
-            aria-expanded={menuOpen}
-            aria-haspopup="menu"
-            onclick={() => {
-              menuOpen = !menuOpen;
-              if (menuOpen) {
-                void refreshStatus().then(() => refreshModels());
-              }
-            }}
-          >{modeLabel} ▾</button>
-          {#if menuOpen}
-            <div class="chat-menu-panel" role="menu">
-              <label class="chat-menu-field">
-                <span>{t().chat.modeLabel}</span>
-                <select bind:value={chatUi.mode}>
-                  <option value="agent">{t().chat.modeAgent}</option>
-                  <option value="plan">{t().chat.modePlan}</option>
-                </select>
-              </label>
-              <label class="chat-menu-field">
-                <span>{t().chat.cursorModel}</span>
-                <select value={chatUi.status?.modelId} onchange={e => void onModelChange(e)}>
-                  {#each catalog as m (m.id)}
-                    <option value={m.id}>{m.displayName}</option>
-                  {/each}
-                </select>
-              </label>
-              {#if showVariantSelect && selectedModel}
-                <label class="chat-menu-field">
-                  <span>{t().chat.cursorVariant}</span>
-                  <select value={activeVariantName} onchange={e => void onVariantChange(e)}>
-                    {#each selectedModel.variants as v (v.displayName)}
-                      <option value={v.displayName}>{v.displayName}</option>
-                    {/each}
-                  </select>
-                </label>
-              {/if}
-              {#if selectedModel}
-                {#each selectedModel.parameters as p (p.id)}
-                  {#if p.values.length > 0}
+          <div class="chat-bar-left">
+            <button
+              type="button"
+              class="chat-tool-btn"
+              onclick={() => void attachFiles()}
+              title={t().chat.attachFiles}
+              aria-label={t().chat.attachFiles}
+            >
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M8 3.25v9.5M3.25 8h9.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+            </button>
+            <div class="chat-menu" bind:this={menuRoot}>
+              <button
+                type="button"
+                class="chat-menu-toggle"
+                class:open={menuOpen}
+                aria-expanded={menuOpen}
+                aria-haspopup="menu"
+                onclick={() => {
+                  menuOpen = !menuOpen;
+                  if (menuOpen) {
+                    void refreshStatus().then(() => refreshModels());
+                  }
+                }}
+              >
+                <span class="chat-menu-mode">{modeLabel}</span>
+                {#if selectedModel}
+                  <span class="chat-menu-sep" aria-hidden="true">·</span>
+                  <span class="chat-menu-model">{selectedModel.displayName}</span>
+                {/if}
+                <svg class="chat-menu-chevron" width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                  <path d="M3 4.5 6 7.5 9 4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+              {#if menuOpen}
+                <div class="chat-menu-panel" role="menu">
+                  <label class="chat-menu-field">
+                    <span>{t().chat.modeLabel}</span>
+                    <select bind:value={chatUi.mode}>
+                      <option value="agent">{t().chat.modeAgent}</option>
+                      <option value="plan">{t().chat.modePlan}</option>
+                    </select>
+                  </label>
+                  <label class="chat-menu-field">
+                    <span>{t().chat.cursorModel}</span>
+                    <select value={chatUi.status?.modelId} onchange={e => void onModelChange(e)}>
+                      {#each catalog as m (m.id)}
+                        <option value={m.id}>{m.displayName}</option>
+                      {/each}
+                    </select>
+                  </label>
+                  {#if showVariantSelect && selectedModel}
                     <label class="chat-menu-field">
-                      <span>
-                        {#if isFastParam(p)}{t().chat.fastLabel}
-                        {:else if isThinkingParam(p)}{t().chat.cursorThinking}
-                        {:else}{p.displayName}{/if}
-                      </span>
-                      <select
-                        value={paramValue(currentParams, p.id, p.values[0].value)}
-                        onchange={e => void onParamChange(p.id, e)}
-                      >
-                        {#each p.values as v (v.value)}
-                          <option value={v.value}>{v.displayName}</option>
+                      <span>{t().chat.cursorVariant}</span>
+                      <select value={activeVariantName} onchange={e => void onVariantChange(e)}>
+                        {#each selectedModel.variants as v (v.displayName)}
+                          <option value={v.displayName}>{v.displayName}</option>
                         {/each}
                       </select>
                     </label>
                   {/if}
-                {/each}
-              {/if}
-              {#if chatUi.usageLine}
-                <p class="chat-menu-usage">{t().chat.contextUsed(chatUi.usageLine)}</p>
+                  {#if selectedModel}
+                    {#each selectedModel.parameters as p (p.id)}
+                      {#if p.values.length > 0}
+                        <label class="chat-menu-field">
+                          <span>
+                            {#if isFastParam(p)}{t().chat.fastLabel}
+                            {:else if isThinkingParam(p)}{t().chat.cursorThinking}
+                            {:else}{p.displayName}{/if}
+                          </span>
+                          <select
+                            value={paramValue(currentParams, p.id, p.values[0].value)}
+                            onchange={e => void onParamChange(p.id, e)}
+                          >
+                            {#each p.values as v (v.value)}
+                              <option value={v.value}>{v.displayName}</option>
+                            {/each}
+                          </select>
+                        </label>
+                      {/if}
+                    {/each}
+                  {/if}
+                  {#if chatUi.usageLine}
+                    <p class="chat-menu-usage">{t().chat.contextUsed(chatUi.usageLine)}</p>
+                  {/if}
+                </div>
               {/if}
             </div>
-          {/if}
+          </div>
+          <div class="chat-bar-right">
+            {#if chatUi.streaming}
+              {#if canSend}
+                <button type="button" class="chat-queue-btn" onclick={() => void send()}>{t().chat.queueSend}</button>
+              {/if}
+              <button
+                type="button"
+                class="chat-send-btn stop"
+                onclick={() => void cancel()}
+                title={t().chat.cancel}
+                aria-label={t().chat.cancel}
+              >
+                <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                  <rect x="2" y="2" width="8" height="8" rx="1.5" fill="currentColor"/>
+                </svg>
+              </button>
+            {:else}
+              <button
+                type="button"
+                class="chat-tool-btn"
+                title={t().chat.contextSummarize}
+                aria-label={t().chat.contextSummarize}
+                onclick={() => void summarize()}
+              >
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M3 4.5h10M3 8h10M3 11.5h6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                  <path d="M11.2 10.2 13.5 12.5 11.2 14.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="chat-send-btn"
+                onclick={() => void send()}
+                disabled={!canSend}
+                title={t().chat.send}
+                aria-label={t().chat.send}
+              >
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M8 12.5V3.5M4.25 7.25 8 3.5l3.75 3.75" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+            {/if}
+          </div>
         </div>
-        <button
-          type="button"
-          class="chat-attach"
-          onclick={() => void attachFiles()}
-          title={t().chat.attachFiles}
-          aria-label={t().chat.attachFiles}
-        >+</button>
-        </div>
-        {#if chatUi.streaming}
-          {#if canSend}
-            <button type="button" class="chat-primary" onclick={() => void send()}>{t().chat.queueSend}</button>
-          {/if}
-          <button type="button" class="chat-primary" onclick={() => void cancel()}>{t().chat.cancel}</button>
-        {:else}
-          <button type="button" class="chat-primary" onclick={() => void send()} disabled={!canSend}>{t().chat.send}</button>
-          <button
-            type="button"
-            class="chat-attach"
-            title={t().chat.contextSummarize}
-            aria-label={t().chat.contextSummarize}
-            onclick={() => void summarize()}
-          >
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="M3 4.5h10M3 8h10M3 11.5h6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-              <path d="M11.2 10.2 13.5 12.5 11.2 14.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </button>
-        {/if}
       </div>
     </div>
     {#if chatUi.sessions.open.length > 0}
@@ -1037,33 +1121,62 @@
   .chat-stall { color: #9a6700; font-size: 12px; margin: 0; }
   .chat-error { color: #b42318; font-size: 12px; }
   .chat-composer {
-    border-top: 1px solid #f0f0f0;
-    padding: 8px 10px 10px;
-    background: #fff;
+    position: relative;
+    padding: 6px 10px 10px;
+    background: transparent;
     flex-shrink: 0;
   }
-  .chat-chips { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-  .chat-chips li {
+  .chat-composer-box {
     display: flex;
+    flex-direction: column;
+    background: var(--paper-bg, #fff);
+    border: 1px solid var(--paper-border, #e0e1e7);
+    border-radius: 14px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .chat-composer-box:focus-within {
+    border-color: var(--accent, #c2410c);
+    box-shadow: 0 0 0 3px var(--accent-ring, rgba(194, 65, 12, 0.16));
+  }
+  .chat-chips {
+    list-style: none;
+    margin: 0;
+    padding: 8px 10px 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .chat-chips li {
+    display: inline-flex;
     align-items: center;
     gap: 4px;
     max-width: 100%;
     background: var(--accent-soft);
-    border-radius: 6px;
-    padding: 3px 6px 3px 8px;
-    font-size: 12px;
+    border: 1px solid var(--accent-border);
+    border-radius: 7px;
+    padding: 2px 6px 2px 8px;
+    font-size: 11.5px;
+    line-height: 1.4;
   }
   .chat-chips span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .chat-chips button { border: none; background: none; cursor: pointer; color: #666; }
+  .chat-chips button { border: none; background: none; cursor: pointer; color: #666; line-height: 1; padding: 0 1px; }
+  .chat-chips button:hover { color: var(--ink-primary, #18181b); }
   .chat-mentions {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: calc(100% - 2px);
     list-style: none;
-    margin: 0 0 6px;
+    margin: 0;
     padding: 4px;
     max-height: 160px;
     overflow: auto;
-    border: 1px solid #e5e5e5;
-    border-radius: 8px;
-    background: #fff;
+    border: 1px solid var(--paper-border, #e5e5e5);
+    border-radius: 10px;
+    background: var(--paper-bg, #fff);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+    z-index: 25;
   }
   .chat-mentions-empty { color: #888; font-size: 12px; padding: 6px 8px; }
   .chat-mentions button {
@@ -1080,41 +1193,122 @@
   }
   .chat-mentions button.active,
   .chat-mentions button:hover { background: var(--accent-soft); }
-  .chat-composer textarea {
+  .chat-input {
+    display: block;
     width: 100%;
+    min-height: 36px;
     resize: none;
-    border: 1px solid #e5e5e5;
-    border-radius: 8px;
-    padding: 8px;
+    border: none;
+    outline: none;
+    background: transparent;
+    padding: 9px 12px 4px;
     font: inherit;
-    line-height: 1.4;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--ink-primary, #18181b);
+    overflow-y: hidden;
   }
-  .chat-composer-bar { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; gap: 8px; }
-  .chat-bar-left { display: flex; align-items: center; gap: 6px; }
-  .chat-menu { position: relative; }
+  .chat-input::placeholder {
+    color: var(--ink-muted, #8e8e98);
+  }
+  .chat-composer-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 8px 7px;
+    gap: 6px;
+    cursor: default;
+  }
+  .chat-bar-left,
+  .chat-bar-right {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+  .chat-bar-left {
+    flex: 1;
+  }
+  .chat-tool-btn {
+    border: none;
+    background: transparent;
+    border-radius: 7px;
+    width: 26px;
+    min-width: 26px;
+    height: 26px;
+    padding: 0;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink-secondary, #52525b);
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease;
+  }
+  .chat-tool-btn:hover {
+    background: var(--wash, #f1f2f5);
+    color: var(--ink-primary, #18181b);
+  }
+  .chat-menu {
+    position: relative;
+    min-width: 0;
+  }
   .chat-menu-toggle {
-    border: 1px solid #e5e5e5;
-    background: #fff;
-    border-radius: 6px;
-    padding: 4px 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    height: 26px;
+    border: none;
+    background: transparent;
+    border-radius: 7px;
+    padding: 0 7px;
     font: inherit;
     font-size: 12px;
+    color: var(--ink-secondary, #52525b);
     cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease;
+  }
+  .chat-menu-toggle:hover,
+  .chat-menu-toggle.open {
+    background: var(--wash, #f1f2f5);
+    color: var(--ink-primary, #18181b);
+  }
+  .chat-menu-mode {
+    font-weight: 500;
+    flex-shrink: 0;
+  }
+  .chat-menu-sep {
+    color: var(--ink-muted, #9ca3af);
+    flex-shrink: 0;
+  }
+  .chat-menu-model {
+    color: var(--ink-muted, #71717a);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  .chat-menu-chevron {
+    flex-shrink: 0;
+    opacity: 0.7;
   }
   .chat-menu-panel {
     position: absolute;
     left: 0;
-    bottom: calc(100% + 6px);
+    bottom: calc(100% + 8px);
     width: 240px;
+    max-height: 240px;
+    overflow-y: auto;
     padding: 10px;
-    background: #fff;
-    border: 1px solid #e5e5e5;
+    background: var(--paper-bg, #fff);
+    border: 1px solid var(--paper-border, #e5e5e5);
     border-radius: 10px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
     display: flex;
     flex-direction: column;
     gap: 8px;
-    z-index: 20;
+    z-index: 25;
   }
   .chat-menu-field { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #666; }
   .chat-menu-field select {
@@ -1126,31 +1320,63 @@
     padding: 4px 6px;
     background: #fff;
   }
-  .chat-attach {
-    border: 1px solid #e5e5e5;
-    background: #fff;
-    border-radius: 6px;
+  .chat-menu-usage {
+    margin: 2px 0 0;
+    font-size: 11px;
+    color: var(--ink-muted, #71717a);
+  }
+  .chat-queue-btn {
+    border: 1px solid var(--accent-border);
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-radius: 999px;
+    padding: 0 10px;
+    height: 26px;
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .chat-queue-btn:hover {
+    border-color: var(--accent);
+  }
+  .chat-send-btn {
     width: 28px;
     min-width: 28px;
     height: 28px;
-    padding: 0;
-    flex-shrink: 0;
+    border: none;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font: inherit;
-    font-size: 18px;
-    line-height: 1;
+    padding: 0;
+    flex-shrink: 0;
     cursor: pointer;
-    color: #444;
-    overflow: hidden;
+    transition: background 0.12s ease, transform 0.1s ease;
   }
-  .chat-attach:hover { border-color: var(--accent); color: var(--accent); }
+  .chat-send-btn:hover:not(:disabled) {
+    background: var(--accent-hover, #9a3412);
+  }
+  .chat-send-btn:disabled {
+    background: var(--wash, #eceef2);
+    color: #a1a1aa;
+    cursor: default;
+  }
+  .chat-send-btn.stop {
+    background: var(--ink-primary, #18181b);
+    color: #fff;
+  }
+  .chat-send-btn.stop:hover {
+    background: #3f3f46;
+  }
   .chat-question {
-    margin-top: 8px;
+    margin: 0 0 8px;
     padding: 8px 10px;
     border: 1px solid var(--accent-border);
-    border-radius: 8px;
+    border-radius: 10px;
     background: var(--accent-soft);
     font-size: 13px;
   }
@@ -1158,7 +1384,7 @@
   .chat-question p { margin: 0 0 8px; }
   .chat-question-options, .chat-question-free { display: flex; flex-wrap: wrap; gap: 6px; }
   .chat-question-free input { flex: 1; min-width: 8rem; font: inherit; padding: 4px 8px; border: 1px solid var(--paper-border); border-radius: 6px; }
-  .chat-connection { margin: 6px 0 0; font-size: 12px; color: var(--warn, #b45309); }
+  .chat-connection { margin: 0 0 6px; font-size: 12px; color: var(--warn, #b45309); }
   .chat-primary {
     border: none;
     background: var(--accent);

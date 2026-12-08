@@ -1,7 +1,7 @@
 # Penwright Desktop — User Handbook
 
-> **Version:** 0.21.3 (Pre-Release)
-> **Last updated:** 2026-11-17
+> **Version:** 0.21.5 (Pre-Release)
+> **Last updated:** 2026-12-08
 > **Deutsche Version:** [handbuch.md](handbuch.md)
 
 ---
@@ -130,7 +130,7 @@ The toolbar **＋** button and the slash menu draw from the **same list**, so us
 | `/Code Block` | Generic code block (for showing code samples in the text) |
 | `/Divider` | Horizontal rule |
 | `/Page Break` | Start a new page |
-| `/Table of Contents` | Inserts `#outline()` |
+| `/Table of Contents` | Inserts `#outline()` as a live Table of Contents card |
 | `/Math` | Typst math block |
 | `/Typst Code` | Raw Typst block — for `#set` / `#show` / colours etc. Exit with **✓ Done**, `Esc` or `Cmd+Enter` |
 | `/Image` | Insert image |
@@ -171,13 +171,36 @@ An edit replaces exactly the one value you changed. Everything else in the block
 
 **Some blocks stay code on purpose.** If a block isn't one whole call that Penwright can read with certainty — two calls in one block, an unclosed bracket, something it couldn't write back unchanged — it keeps the plain text box. That is deliberate: a form over a block that is only half understood would sooner or later edit the wrong spot.
 
-### Tables
+### Styled & Plain editor view
 
-A `#table(...)` in your document opens as a **real table you can type in**. Click into a cell and edit it like any other text. The small bar under the table has a gear for adding and removing rows and columns (and deleting the table), and a **✓ Done** button that puts the cursor back in the text below.
+On the Mac, the editor opens in **Styled** view (one-click toggle **Styled / Plain** in the status bar beside zoom):
 
-The table's own styling — column widths, alignment, background fills, borders, padding — is **kept exactly as written**. The one thing Penwright rewrites is the column count, and only when you actually add or remove a column, because Typst would otherwise silently reflow the rows without complaining. Penwright makes the *content* editable and leaves the design alone. That's the point: in a price table, the thing you want to change is the price.
+- **Page sheet geometry:** Your text sits on a centered paper sheet over the desk surface; width and side/vertical margins are derived from `layout.paper` (`a4`, `a5`, landscape, …) and `layout.margin`. Editor zoom scales the whole sheet proportionally.
+- **Live design mirror:** Fonts (including all 7 bundled OFL families across weights and italics), heading hierarchy (`h1`–`h6`), line height, paragraph spacing, first-line indent, justification, paper/text colors, blockquotes, code blocks and tables reflect your `style.json` (or inferred `style.typ` for hand-crafted projects) live — including any active **Chapter Look**.
+- **Real Typst page markers:** After each compile, Penwright reads actual page numbers from the compiled PDF's outline and places quiet markers (`p. 1`, `p. 4`, …) in the left paper margin beside matching headings — without faking artificial page breaks.
+- **Plain view:** One click switches back to the full-bleed white writing canvas with clean default typography (always used on iPad).
 
-**Some tables stay a code block on purpose.** If a table does something Penwright can't hand back unchanged — column widths computed by an expression, a cell spanning several columns, a cell whose contents it couldn't reproduce exactly — the whole table stays Typst source. Showing it as an editable table would risk quietly losing part of it on the next save.
+### Raw blocks — when does a block stay code?
+
+Penwright renders as much as possible calmly inline or as dedicated WYSIWYG cards, and only falls back to a **Typst raw block** when a construct cannot be round-tripped losslessly:
+
+- **Inline in prose (no longer raw blocks):** citations (`@key`, `@key[p. 12]`, and `#cite(<key>, form: "prose" | "year" | "author")`), cross-references (`@fig:…`, `@tbl:…`), inline comments (`// …`, `/* … */`), term lists (`/ term: definition`), superscript footnotes (`¹`), and `#text(font: …, size: …, fill: …)[…]`.
+- **Dedicated WYSIWYG cards/blocks:** `#outline(...)` as a clickable **live Table of Contents card** (with `⚙` for options), `#bibliography(...)` as a live reference list, `#table(...)` **and** `#figure(table(...), caption: [...]) <label>` as editable tables, standalone `#v(…)` spacers as thin gaps, and project-defined `#let` macro calls as **building-block cards**.
+- **Kept verbatim as calm raw blocks on purpose:** math (`$ … $`), global setup/rules (`#set`, `#show`, `#import`, `#include`, `#let`), standalone comment blocks, complex tables (e.g. `table.cell(colspan: …)` or expression captions), and compound multi-call blocks. Every raw block carries a clear human label (e.g. *formula*, *chapter included*, *page setup*) and round-trips 1:1 untouched.
+
+### Tables (including `#figure(table(...))`)
+
+A `#table(...)` **or** a captioned `#figure(table(...), caption: [...]) <tbl:…>` opens as a **real table you can type in cell by cell**. Click into any cell and edit it like ordinary prose.
+
+- **Table caption & label:** Figure-wrapped tables show a centered caption line (`Table 1: …`) and optional label badge (`tbl:…`) right beneath the table. Click it — or choose **Table caption…** from the gear menu (`⚙`) — to edit caption and label, or turn any bare table into a captioned, cross-referenceable `@tbl:…` table.
+- **Gear & ✓ Done:** The small bar under the table lets you add/remove rows and columns, edit the caption, delete the table, or click **✓ Done** to continue typing below.
+- **Styling stays untouched:** Column widths, alignment, fills, strokes, padding and extra `#figure` parameters (`placement:`, …) are **kept verbatim**. Penwright only adjusts `columns:` when you actually add or remove a column.
+
+**Some tables stay a raw block on purpose.** If a table uses constructs that cannot be handed back verbatim — computed column widths, `table.cell(colspan: …)`, an expression caption, or comments inside the `#figure(...)` wrapper outside `table(...)` — the whole block stays Typst source.
+
+### Table of Contents (`#outline`)
+
+An `#outline(...)` (also via `/Table of Contents` or **＋**) renders as a **calm Table of Contents card** showing its configured title (`title: [...]`) and a live, clickable list of headings in the open document (respecting `depth:`). In a root file that only `#include`s chapters, the card notes that entries are populated automatically from all chapters when typeset. Click `⚙` in the card header to edit the `#outline(...)` directive.
 
 ### Multi-tab editor
 
@@ -205,13 +228,13 @@ The table's own styling — column widths, alignment, background fills, borders,
 
 Images are copied into `assets/` and inserted as `#image("assets/...")`. Images that already live in the project are not duplicated.
 
-### Citation autocomplete
+### Inline citations & autocomplete
 
 Type `@` in the editor -> dropdown with all sources from `.bib` files in the project:
-- Filterable by citekey, author, title, year
-- Click inserts `@citekey` as a Citation node
-- Citations are auto-loaded when a file opens
-- Works with Zotero-linked `.bib` files as well
+- Filterable by citekey, author, title, year — with optional page locator (`@key[p. 12]`)
+- **Calm inline display:** Resolved citations read like finished prose directly from `.bib` — e.g. `(Müller, 2024, p. 12)`, `Müller (2024)` for `form: "prose"`, `2024` for `form: "year"`, or `Müller` for `form: "author"`. A subtle dotted underline marks the interactive citation; click to edit page or form, right-click to search all occurrences in the project.
+- Unresolved keys appear as `@citekey` so missing `.bib` entries stand out immediately.
+- Works with **apROPos** (`references.bib`) and Zotero-linked `.bib` files (`zotero.bib`).
 
 ### Inline source preview
 
@@ -337,7 +360,7 @@ Both insert an empty footnote at the cursor position and **automatically open th
 
 **In the source:** `#footnote[Your text]` — Typst handles numbering and placement at compile time.
 
-**In the editor:** a small superscript marker with a preview of the first ~30 characters. The actual number and end-of-page placement appear in the PDF preview on the right (400 ms compile debounce).
+**In the editor:** a quiet superscript number (`¹`, `²`, …) right in the flow of text without breaking reading rhythm. Hover to read the footnote body in a tooltip; click to open the live popup editor. Final page placement and numbering appear in the PDF preview on the right.
 
 ---
 
@@ -796,11 +819,12 @@ The panel is only as wide as the editor. The PDF preview stays full height.
 
 ### Write a message
 
-- **Enter** sends, **Shift+Enter** a new line.
-- **+** next to the composer attaches files (images, PDFs, `.typ`, …) from disk. Mentions with **@** point at a chapter or file in the project.
-- Right-click a selection → **Insert into Chat** to pin that passage, then say what should happen *there*.
-- **Agent** acts on the project (the usual mode). **Plan** thinks first.
-- While a reply is running, **Stop** cancels it. Only one reply runs at a time.
+- The input sits inside a single rounded composer card that **grows automatically as you type** (scrolling smoothly once it reaches about half the chat panel's height).
+- **Enter** sends, **Shift+Enter** inserts a new line.
+- **+** on the left of the composer attaches files (images, PDFs, `.typ`, …). Typing **@** opens a floating picker directly above the card for chapters or project files.
+- The **Mode / Model dropdown** (`Agent · Model ▾`) switches between **Agent** (acts on the project) and **Plan** (thinks first), plus model, speed and thinking effort.
+- On the right sit the **Summarize context** icon and the circular **Send (`↑`) / Stop (`■`)** button. While a reply is streaming, you can type a follow-up and queue it with **Add to next turn**.
+- Right-click a selection in the editor → **Insert into Chat** to pin that passage to your prompt.
 
 The editor refreshes when files on disk change — the same watcher as for Cursor IDE or Claude. Design changes still go through compile-then-keep; a failed look is rolled back. AI edits land on the same undo stack as every other agent (**History & Restore → AI changes**).
 
