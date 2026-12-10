@@ -68,7 +68,7 @@
   set figure.caption(position: bottom, separator: ": ")
   show figure.caption: it => align(left, text(size: 9pt, fill: style-colors.muted, it))
   set table(stroke: 0.5pt + style-colors.muted, inset: 6pt, fill: (col, row) => if row == 0 { style-colors.primary } else { none })
-  show table.cell.where(y: 0): it => text(fill: style-colors.background, weight: "bold", it.body)
+  show table.cell.where(y: 0): set text(fill: style-colors.background, weight: "bold")
 
   // ─── penwright:custom — your free-form Typst goes here ───
   // Asymmetric type area: narrow gutter, wide outer margin (calm, editorial).
@@ -111,7 +111,7 @@
   set figure.caption(position: bottom, separator: ": ")
   show figure.caption: it => align(left, text(size: 9pt, fill: rgb("#7c847e"), it))
   set table(stroke: 0.5pt + rgb("#7c847e"), inset: 6pt, fill: (col, row) => if row == 0 { rgb("#20292a") } else { none })
-  show table.cell.where(y: 0): it => text(fill: rgb("#eef0ec"), weight: "bold", it.body)
+  show table.cell.where(y: 0): set text(fill: rgb("#eef0ec"), weight: "bold")
 
   body
 }
@@ -143,7 +143,7 @@
   set figure.caption(position: bottom, separator: ": ")
   show figure.caption: it => align(left, text(size: 9pt, fill: rgb("#7c847e"), it))
   set table(stroke: 0.5pt + rgb("#7c847e"), inset: 6pt, fill: (col, row) => if row == 0 { rgb("#20292a") } else { none })
-  show table.cell.where(y: 0): it => text(fill: rgb("#eef0ec"), weight: "bold", it.body)
+  show table.cell.where(y: 0): set text(fill: rgb("#eef0ec"), weight: "bold")
 
   body
 }
@@ -175,7 +175,7 @@
   set figure.caption(position: bottom, separator: ": ")
   show figure.caption: it => align(left, text(size: 9pt, fill: rgb("#7c847e"), it))
   set table(stroke: 0.5pt + rgb("#7c847e"), inset: 6pt, fill: (col, row) => if row == 0 { rgb("#20292a") } else { none })
-  show table.cell.where(y: 0): it => text(fill: rgb("#eef0ec"), weight: "bold", it.body)
+  show table.cell.where(y: 0): set text(fill: rgb("#eef0ec"), weight: "bold")
 
   body
 }
@@ -207,7 +207,7 @@
   set figure.caption(position: bottom, separator: ": ")
   show figure.caption: it => align(left, text(size: 9pt, fill: rgb("#7c847e"), it))
   set table(stroke: 0.5pt + rgb("#7c847e"), inset: 6pt, fill: (col, row) => if row == 0 { rgb("#20292a") } else { none })
-  show table.cell.where(y: 0): it => text(fill: rgb("#eef0ec"), weight: "bold", it.body)
+  show table.cell.where(y: 0): set text(fill: rgb("#eef0ec"), weight: "bold")
 
   body
 }
@@ -239,7 +239,7 @@
   set figure.caption(position: bottom, separator: ": ")
   show figure.caption: it => align(left, text(size: 9pt, fill: rgb("#7c847e"), it))
   set table(stroke: 0.5pt + rgb("#7c847e"), inset: 6pt, fill: (col, row) => if row == 0 { rgb("#20292a") } else { none })
-  show table.cell.where(y: 0): it => text(fill: rgb("#eef0ec"), weight: "bold", it.body)
+  show table.cell.where(y: 0): set text(fill: rgb("#eef0ec"), weight: "bold")
 
   body
 }

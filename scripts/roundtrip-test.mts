@@ -13,6 +13,8 @@ import { serializeTypst } from '../src/editor/lib/serializer.ts';
 import { deserializeTypst } from '../src/editor/lib/deserializer.ts';
 import { markdownToTypst } from '../src/shared/markdownImporter.ts';
 import { DESIGN_ELEMENTS, renderDesignElement } from '../src/shared/designElements.ts';
+import { generateStyleTypst } from '../src/shared/styleParser.ts';
+import { DEFAULT_PROJECT_STYLE } from '../src/shared/styleTypes.ts';
 import { shiftTableColumn, reconcileTableParams } from '../src/shared/tableParams.ts';
 import { describeRawBlock, bareSpacer } from '../src/shared/rawBlockDescription.ts';
 
@@ -1406,6 +1408,39 @@ console.log('\n── Test L: adversarial-review fixes (escaped brackets + neste
     if (out.includes('assets\\hero.jpg')) offenders.push(el.id);
   }
   check('design elements: no image param emits a backslash path', offenders.length === 0, offenders);
+
+  // ── URLs, escaped slashes, and inline raw inside markup blocks must NOT break scanLine ──
+  // Regression: `//` inside `#link("https://…")[https://…]` or `#footnote[see https://…]`
+  // used to trigger scanLine's line-comment `break` before the closing `]`, leaving `'['`
+  // open on the stack and collapsing every subsequent paragraph and heading into one line.
+  {
+    const urlCases: [string, string][] = [
+      ['#link with URL text', '= Kapitel 1\n\n== Abschnitt 1.1\n\nSiehe #link("https://youtu.be/abc")[https://youtu.be/abc] und Text.\n\nZweiter Absatz.\n\n== Abschnitt 1.2\n\nDritter Absatz.'],
+      ['bare #link across two round-trips', '= Kapitel 1\n\n== Abschnitt 1.1\n\nSiehe #link("https://youtu.be/abc") und Text.\n\nZweiter Absatz.\n\n== Abschnitt 1.2\n\nDritter Absatz.'],
+      ['#footnote containing https URL with // and /*', '= Kapitel 1\n\n== Abschnitt 1.1\n\nText#footnote[Vgl. https://example.com/a//b/*c].\n\nZweiter Absatz.\n\n== Abschnitt 1.2\n\nDritter Absatz.'],
+      ['#link with Wikipedia parens URL', '= Kapitel 1\n\n== Abschnitt 1.1\n\nSiehe #link("https://en.wikipedia.org/wiki/Foo_(bar)")[https://en.wikipedia.org/wiki/Foo_(bar)].\n\nZweiter Absatz.\n\n== Abschnitt 1.2\n\nDritter Absatz.'],
+      ['#emph containing escaped slash', '= Kapitel 1\n\n== Abschnitt 1.1\n\nSiehe #emph[a \\// b].\n\nZweiter Absatz.\n\n== Abschnitt 1.2\n\nDritter Absatz.'],
+      ['#footnote containing inline raw [ and //', '= Kapitel 1\n\n== Abschnitt 1.1\n\nSiehe #footnote[Nutze `[` und `//` hier].\n\nZweiter Absatz.\n\n== Abschnitt 1.2\n\nDritter Absatz.'],
+      ['prose containing inline raw $', '= Kapitel 1\n\n== Abschnitt 1.1\n\nEin `$`-Zeichen im Text.\n\nZweiter Absatz.\n\n== Abschnitt 1.2\n\nDritter Absatz.'],
+    ];
+    for (const [label, src] of urlCases) {
+      const s1 = serializeTypst(deserializeTypst(src) as any);
+      const doc2 = deserializeTypst(s1) as any;
+      const s2 = serializeTypst(doc2);
+      const headings = (doc2.content ?? []).filter((n: any) => n.type === 'heading').length;
+      check(`splitIntoBlocks preserves headings/paragraphs (${label})`, headings === 3 && s1 === s2 && s2.includes('\n\n== Abschnitt 1.2\n\n'), { headings, s2 });
+    }
+  }
+
+  // ── Table header rule preserves table.cell inset ──
+  {
+    const styleTyp = generateStyleTypst(DEFAULT_PROJECT_STYLE);
+    check(
+      'styleParser styles header cells with `set text(...)` so table inset is preserved',
+      styleTyp.includes('show table.cell.where(y: 0): set text(') && !styleTyp.includes('show table.cell.where(y: 0): it => text('),
+      styleTyp.split('\n').filter((l) => l.includes('table.cell')),
+    );
+  }
 }
 
 console.log(`\n──────────\n${pass} passed, ${fail} failed\n`);

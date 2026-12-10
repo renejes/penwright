@@ -218,6 +218,51 @@ function splitIntoBlocks(text: string): SourceBlock[] {
         continue;
       }
       const code = inCode();
+      // Inline raw spans (`…`, ``…``) hold literal text — brackets, quotes, `$`,
+      // and `//` inside them are never Typst delimiters or comments.
+      if (!escaped && c === '`') {
+        let ticks = 1;
+        while (line[ci + ticks] === '`') ticks++;
+        let j = ci + ticks;
+        let closed = -1;
+        while (j < line.length) {
+          if (line[j] === '`') {
+            let run = 1;
+            while (line[j + run] === '`') run++;
+            if (run === ticks) { closed = j + run; break; }
+            j += run;
+          } else {
+            j++;
+          }
+        }
+        if (closed !== -1) {
+          ci = closed - 1;
+          continue;
+        }
+      }
+      // In Typst markup, `http://` and `https://` open a URL token, NOT a `//`
+      // line comment. Without this, `#link("https://…")[https://…]` or
+      // `#footnote[see https://…]` broke out of scanLine at `//` before seeing
+      // the closing `]`, leaving `'['` on the stack and collapsing every
+      // subsequent block in the file into a single paragraph.
+      if (!code && !escaped && (line.startsWith('https://', ci) || line.startsWith('http://', ci))) {
+        let j = ci + (line[ci + 4] === 's' ? 8 : 7);
+        let urlParens = 0;
+        while (j < line.length) {
+          const uc = line[j];
+          if (/\s/.test(uc) || uc === '[' || uc === ']' || uc === '{' || uc === '}' || uc === '"' || uc === "'" || uc === '<' || uc === '>') {
+            break;
+          }
+          if (uc === '(') urlParens++;
+          else if (uc === ')') {
+            if (urlParens === 0) break;
+            urlParens--;
+          }
+          j++;
+        }
+        ci = j - 1;
+        continue;
+      }
       // A line comment ends the line's CONTENT, but the scan still has to fall
       // through to the end-of-line pop below. Returning here left the `'!'`
       // frame of a `#set …  // Kommentar` open into the NEXT line, which was
@@ -225,8 +270,8 @@ function splitIntoBlocks(text: string): SourceBlock[] {
       // the file into a single block. Harmless before the mode stack, because
       // `statement` was a local that died with the line; a regression the moment
       // it became persistent state.
-      if (c === '/' && line[ci + 1] === '/') break;
-      if (c === '/' && line[ci + 1] === '*') { inBlockComment = true; ci++; continue; }
+      if (!escaped && c === '/' && line[ci + 1] === '/') break;
+      if (!escaped && c === '/' && line[ci + 1] === '*') { inBlockComment = true; ci++; continue; }
       // A `"` only opens a string in code mode; in markup it is a quotation mark.
       if (c === '"' && code) { inStr = true; continue; }
       // `#` opens code — but only FROM markup. In code it is not a mode switch.

@@ -68,7 +68,7 @@
   set figure.caption(position: bottom, separator: ": ")
   show figure.caption: it => align(left, text(size: 9pt, fill: style-colors.muted, it))
   set table(stroke: 0.5pt + style-colors.muted, inset: 6pt, fill: (col, row) => if row == 0 { style-colors.primary } else { none })
-  show table.cell.where(y: 0): it => text(fill: style-colors.background, weight: "bold", it.body)
+  show table.cell.where(y: 0): set text(fill: style-colors.background, weight: "bold")
 
   // ─── penwright:custom — your free-form Typst goes here ───
   show heading.where(level: 1): it => block(fill: style-colors.accent, inset: (x: 0.7em, y: 0.42em), radius: 7pt, above: 1.1em, below: 0.7em, text(fill: white, weight: "bold", it.body))

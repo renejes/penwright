@@ -160,7 +160,13 @@ function normalise(src: string): string {
     for (let i = 0; i < line.length; i++) {
       const c = line[i];
       if (inStr) { if (c === '\\') i++; else if (c === '"') inStr = false; continue; }
-      if (c === '/' && line[i + 1] === '/') return;
+      if (!code && (line.startsWith('https://', i) || line.startsWith('http://', i))) {
+        let j = i + (line[i + 4] === 's' ? 8 : 7);
+        while (j < line.length && !/[\s\[\]{}"'<>]/.test(line[j])) j++;
+        i = j - 1;
+        continue;
+      }
+      if (c === '/' && line[i - 1] !== '\\' && line[i + 1] === '/') return;
       if (c === '"' && code) { inStr = true; continue; }
       if (c === '#' && line[i - 1] !== '\\') { code = true; continue; }
       if (!code) continue;

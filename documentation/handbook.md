@@ -1,6 +1,6 @@
 # Penwright Desktop — User Handbook
 
-> **Version:** 0.21.7 (Pre-Release)
+> **Version:** 0.21.8 (Pre-Release)
 > **Last updated:** 2026-12-08
 > **Deutsche Version:** [handbuch.md](handbuch.md)
 

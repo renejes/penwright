@@ -191,7 +191,7 @@ function emitCoreRules(style: ProjectStyle, ctx: RuleCtx): string[] {
     } else {
       push(`  set table(stroke: ${stroke}, inset: ${t.cellPadding}, fill: (col, row) => if row == 0 { ${ctx.color(t.headerBackground)} } else { none })`);
     }
-    push(`  show table.cell.where(y: 0): it => text(fill: ${ctx.color(t.headerTextColor)}, weight: "bold", it.body)`);
+    push(`  show table.cell.where(y: 0): set text(fill: ${ctx.color(t.headerTextColor)}, weight: "bold")`);
   }
   push();
 
