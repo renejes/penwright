@@ -84,6 +84,8 @@ export const editor: EditorMessages = {
   searchReplacePlaceholder: 'Ersetzen…',
   searchPrevious: 'Vorheriges (Shift+Enter)',
   searchNext: 'Nächstes (Enter)',
+  searchCaseSensitive: 'Groß-/Kleinschreibung beachten',
+  searchWholeWord: 'Ganzes Wort',
   searchToggleReplace: 'Ersetzen ein-/ausblenden',
   searchClose: 'Schließen (Esc)',
   searchReplaceOne: 'Ersetzen',

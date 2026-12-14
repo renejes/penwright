@@ -183,6 +183,13 @@ export const editorLib: EditorLibMessages = {
   // Page break
   pageBreakLabel: 'Seitenumbruch',
 
-  // Link prompt (Cmd+K)
+  // Link-Popover (Cmd+K / Toolbar)
   linkPrompt: 'URL:',
+  linkPopupTitle: 'Link einfügen',
+  linkPopupEditTitle: 'Link bearbeiten',
+  linkUrlLabel: 'URL',
+  linkTextLabel: 'Text',
+  linkTextPlaceholder: 'Linktext (optional)',
+  linkApply: 'Übernehmen',
+  linkRemove: 'Entfernen',
 };

@@ -84,6 +84,8 @@ export const editor = {
   searchReplacePlaceholder: 'Replace…',
   searchPrevious: 'Previous (Shift+Enter)',
   searchNext: 'Next (Enter)',
+  searchCaseSensitive: 'Match case',
+  searchWholeWord: 'Whole word',
   searchToggleReplace: 'Toggle Replace',
   searchClose: 'Close (Esc)',
   searchReplaceOne: 'Replace',

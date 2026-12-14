@@ -25,6 +25,11 @@ export interface SearchMatch {
   to: number;
 }
 
+export interface SearchOptions {
+  caseSensitive?: boolean;
+  wholeWord?: boolean;
+}
+
 interface SetSearchMeta {
   matches: SearchMatch[];
   /** 0-based index into `matches` that gets the `search-current` class; -1 = none. */
@@ -33,37 +38,82 @@ interface SetSearchMeta {
 
 const searchKey = new PluginKey<DecorationSet>('penwrightSearch');
 
+const WORD_CHAR_RE = /[\p{L}\p{N}_]/u;
+
 /**
- * Finds all case-insensitive matches of `term` in the document's text nodes
- * (a match must fit within a single text node — same semantics as the old
- * DOM TreeWalker search). typstRawBlock content lives in attrs, not text
- * nodes, so raw code is naturally excluded.
+ * Finds all matches of `term` across ProseMirror textblocks (paragraphs,
+ * headings, list items, table cells) — including phrases that span inline
+ * marks like bold, italic, highlight, or links. Inline atom nodes (footnotes,
+ * citations, references, hard breaks) insert a `\uFFFC` barrier so matches
+ * never cross an atom, and `typstRawBlock` content lives in attrs so raw code
+ * is naturally excluded.
  */
-export function findSearchMatches(editor: Editor, term: string): SearchMatch[] {
+export function findSearchMatches(
+  editor: Editor,
+  term: string,
+  opts: SearchOptions = {},
+): SearchMatch[] {
   const matches: SearchMatch[] = [];
   if (!term) return matches;
-  const needle = term.toLowerCase();
+  const caseSensitive = !!opts.caseSensitive;
+  const wholeWord = !!opts.wholeWord;
+  const needle = caseSensitive ? term : term.toLowerCase();
+
   editor.state.doc.descendants((node: PMNode, pos: number) => {
-    if (!node.isText || !node.text) return;
-    let hay = node.text.toLowerCase();
+    if (node.type.name === 'typstRawBlock') return false;
+    if (!node.isTextblock) return true;
+
+    // Build a flat string + exact ProseMirror position map for this textblock.
+    let blockText = '';
+    const posMap: number[] = [];
+    node.forEach((child: PMNode, offset: number) => {
+      const childStart = pos + 1 + offset;
+      if (child.isText && child.text) {
+        for (let i = 0; i < child.text.length; i++) {
+          blockText += child.text[i];
+          posMap.push(childStart + i);
+        }
+      } else {
+        // Inline atom (citation, footnote, reference, hardBreak) — barrier.
+        blockText += '\uFFFC';
+        posMap.push(childStart);
+      }
+    });
+
+    if (!blockText) return false;
+
+    let hay = caseSensitive ? blockText : blockText.toLowerCase();
     let localNeedle = needle;
-    // Unicode edge: toLowerCase() can CHANGE the string length ('İ' → 'i̇'),
-    // which would desync every offset derived from the lowered copy — and a
-    // Replace on a shifted range corrupts text. Fall back to case-sensitive
-    // matching for such nodes; everywhere else the offsets are 1:1.
-    if (hay.length !== node.text.length) {
-      hay = node.text;
+    // Unicode edge: toLowerCase() can change length ('İ' → 'i̇'), which would
+    // desync posMap offsets — fall back to exact matching for that block.
+    if (hay.length !== blockText.length) {
+      hay = blockText;
       localNeedle = term;
     }
+
     let idx = hay.indexOf(localNeedle);
     while (idx !== -1) {
-      matches.push({ from: pos + idx, to: pos + idx + localNeedle.length });
-      // Advance past the WHOLE match — overlapping ranges ('aa' in 'aaa')
-      // would inflate the count and let Replace All eat characters (the
-      // back-to-front transaction assumes disjoint ranges).
-      idx = hay.indexOf(localNeedle, idx + localNeedle.length);
+      const endIdx = idx + localNeedle.length;
+      let boundaryOk = true;
+      if (wholeWord) {
+        const before = idx > 0 ? blockText[idx - 1] : '';
+        const after = endIdx < blockText.length ? blockText[endIdx] : '';
+        if ((before && WORD_CHAR_RE.test(before)) || (after && WORD_CHAR_RE.test(after))) {
+          boundaryOk = false;
+        }
+      }
+      if (boundaryOk) {
+        const from = posMap[idx];
+        const to = posMap[endIdx - 1] + 1;
+        matches.push({ from, to });
+        idx = hay.indexOf(localNeedle, endIdx);
+      } else {
+        idx = hay.indexOf(localNeedle, idx + 1);
+      }
     }
+    return false;
   });
+
   return matches;
 }
 

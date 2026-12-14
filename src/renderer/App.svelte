@@ -285,28 +285,68 @@
   // on every call) and recompute only when the document actually changes
   // (`docVersion`, bumped on `docChanged` transactions — not on cursor moves),
   // debounced so a fast typist on a long doc doesn't recount per keystroke.
-  let wordStats = $state({ words: 0, minutes: 0 });
+  let wordStats = $state({ words: 0, charsWithSpaces: 0, charsNoSpaces: 0, paragraphs: 0, minutes: 0 });
   let wordStatsTimer: ReturnType<typeof setTimeout> | undefined;
+  let showStatsPopover = $state(false);
+  let wordGoal = $state(0);
+
+  function wordGoalStorageKey(): string {
+    return `penwright:wordGoal:${tabState.currentFile || 'default'}`;
+  }
+
+  function loadWordGoal() {
+    try {
+      const raw = localStorage.getItem(wordGoalStorageKey());
+      const parsed = raw ? parseInt(raw, 10) : 0;
+      wordGoal = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    } catch {
+      wordGoal = 0;
+    }
+  }
+
+  function saveWordGoal(next: number) {
+    wordGoal = Number.isFinite(next) && next > 0 ? Math.min(1_000_000, Math.floor(next)) : 0;
+    try {
+      const key = wordGoalStorageKey();
+      if (wordGoal > 0) localStorage.setItem(key, String(wordGoal));
+      else localStorage.removeItem(key);
+    } catch { /* ignore storage quota errors */ }
+  }
+
+  $effect(() => {
+    void tabState.currentFile;
+    loadWordGoal();
+  });
 
   function recomputeWordStats() {
     const editor = editorRef.current;
     if (!editor || !hasFileOpen) {
-      wordStats = { words: 0, minutes: 0 };
+      wordStats = { words: 0, charsWithSpaces: 0, charsNoSpaces: 0, paragraphs: 0, minutes: 0 };
       return;
     }
     let words = 0;
+    let charsWithSpaces = 0;
+    let charsNoSpaces = 0;
+    let paragraphs = 0;
     editor.state.doc.descendants((node) => {
       const t = node.type.name;
       // Skip non-prose subtrees (their content isn't reading material).
       if (t === 'typstRawBlock' || t === 'codeBlock' || t === 'pagebreak' || t === 'outline' || t === 'bibliography') return false;
-      if (node.isText && node.text) {
-        const trimmed = node.text.trim();
-        if (trimmed) words += trimmed.split(/\s+/).length;
+      if (node.isTextblock) {
+        const txt = node.textContent;
+        const trimmed = txt.trim();
+        if (trimmed) {
+          if (t === 'paragraph') paragraphs++;
+          words += trimmed.split(/\s+/).length;
+          charsWithSpaces += txt.length;
+          charsNoSpaces += txt.replace(/\s+/g, '').length;
+        }
+        return false;
       }
       return true;
     });
     const minutes = words === 0 ? 0 : Math.max(1, Math.round(words / 200));
-    wordStats = { words, minutes };
+    wordStats = { words, charsWithSpaces, charsNoSpaces, paragraphs, minutes };
   }
 
   $effect(() => {
@@ -1565,10 +1605,63 @@
           {t().app.agentWorking(agentActivity.what)}
         </span>
       {/if}
-      {#if hasFileOpen && wordStats.words > 0}
-        <span class="status-info" title={t().app.readingTimeTitle}>
-          {wordStats.words.toLocaleString()} {t().app.wordsLabel(wordStats.words)} · {t().app.minRead(wordStats.minutes)}
-        </span>
+      {#if hasFileOpen && (wordStats.words > 0 || wordGoal > 0)}
+        <div class="zoom-status-wrapper">
+          <button
+            class="zoom-status-btn"
+            class:active={showStatsPopover}
+            class:goal-reached={wordGoal > 0 && wordStats.words >= wordGoal}
+            onclick={() => { showStatsPopover = !showStatsPopover; showEditorZoomPopover = false; }}
+            title={t().app.readingTimeTitle}
+            aria-label={t().app.statsTitle}
+            aria-haspopup="true"
+            aria-expanded={showStatsPopover}
+          >
+            {#if wordGoal > 0}
+              {wordStats.words.toLocaleString()} / {wordGoal.toLocaleString()} {t().app.wordsLabel(wordStats.words)} ({Math.min(999, Math.round((wordStats.words / wordGoal) * 100))}%)
+            {:else}
+              {wordStats.words.toLocaleString()} {t().app.wordsLabel(wordStats.words)} · {t().app.minRead(wordStats.minutes)}
+            {/if}
+          </button>
+          {#if showStatsPopover}
+            <div class="zoom-popover-overlay" role="presentation" onclick={() => (showStatsPopover = false)}></div>
+            <div class="zoom-popover stats-popover" role="dialog" aria-label={t().app.statsTitle}>
+              <div class="stats-title">{t().app.statsTitle}</div>
+              <div class="stats-grid">
+                <span>{t().app.statsWords}</span><strong>{wordStats.words.toLocaleString()}</strong>
+                <span>{t().app.statsCharsWithSpaces}</span><strong>{wordStats.charsWithSpaces.toLocaleString()}</strong>
+                <span>{t().app.statsCharsNoSpaces}</span><strong>{wordStats.charsNoSpaces.toLocaleString()}</strong>
+                <span>{t().app.statsParagraphs}</span><strong>{wordStats.paragraphs.toLocaleString()}</strong>
+                <span>{t().app.statsReadingTime}</span><strong>{t().app.minRead(wordStats.minutes)}</strong>
+              </div>
+              <div class="stats-goal-section">
+                <label class="stats-goal-row">
+                  <span>{t().app.statsWordGoal}</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="100"
+                    placeholder={t().app.statsWordGoalPlaceholder}
+                    value={wordGoal || ''}
+                    oninput={(e) => saveWordGoal(parseInt((e.currentTarget as HTMLInputElement).value, 10) || 0)}
+                  />
+                  {#if wordGoal > 0}
+                    <button type="button" class="zoom-reset-btn" onclick={() => saveWordGoal(0)}>{t().app.statsClearGoal}</button>
+                  {/if}
+                </label>
+                {#if wordGoal > 0}
+                  <div class="stats-goal-bar">
+                    <div
+                      class="stats-goal-fill"
+                      class:complete={wordStats.words >= wordGoal}
+                      style="width: {Math.min(100, Math.round((wordStats.words / wordGoal) * 100))}%"
+                    ></div>
+                  </div>
+                {/if}
+              </div>
+            </div>
+          {/if}
+        </div>
       {/if}
       {#if hasFileOpen && !isIpadHost()}
         <button
@@ -2220,4 +2313,85 @@
   }
 
   .zoom-reset-btn:hover { background: var(--wash); }
+
+  .zoom-status-btn.goal-reached {
+    color: #15803d;
+    font-weight: 600;
+  }
+
+  .stats-popover {
+    min-width: 260px;
+  }
+
+  .stats-title {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink-muted);
+    margin-bottom: 8px;
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 5px 12px;
+    font-size: 12px;
+    color: var(--ink-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stats-grid strong {
+    font-weight: 600;
+    color: var(--ink);
+    text-align: right;
+  }
+
+  .stats-goal-section {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--paper-border);
+  }
+
+  .stats-goal-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    color: var(--ink-secondary);
+  }
+
+  .stats-goal-row span { flex: 1; }
+
+  .stats-goal-row input {
+    width: 78px;
+    height: 22px;
+    padding: 0 6px;
+    border: 1px solid var(--paper-border);
+    border-radius: 5px;
+    background: #fff;
+    color: var(--ink);
+    font: inherit;
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stats-goal-bar {
+    height: 5px;
+    border-radius: 999px;
+    background: var(--wash);
+    margin-top: 7px;
+    overflow: hidden;
+  }
+
+  .stats-goal-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--accent);
+    transition: width 0.2s ease;
+  }
+
+  .stats-goal-fill.complete {
+    background: #16a34a;
+  }
 </style>

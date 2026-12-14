@@ -4,6 +4,7 @@
   import { insertMarginNoteWithEditor } from '../lib/typstMagazine';
   import { getCommands, type SlashItem } from '../lib/slashCommands';
   import { t } from '@shared/i18n/store.svelte';
+  import { openLinkPopup } from '../lib/linkPopup';
   import Plus from '@lucide/svelte/icons/plus';
   import Bold from '@lucide/svelte/icons/bold';
   import Italic from '@lucide/svelte/icons/italic';
@@ -129,20 +130,9 @@
     showHighlightPicker = false;
   }
 
-  function setLink() {
-    const previousUrl = editor.getAttributes('link').href;
-    const url = window.prompt(t().editor.toolbarLinkPrompt, previousUrl || 'https://');
-    if (url === null) return;
-    if (url === '') {
-      editor.chain().focus().extendMarkRange('link').unsetLink().run();
-    } else {
-      editor
-        .chain()
-        .focus()
-        .extendMarkRange('link')
-        .setLink({ href: url })
-        .run();
-    }
+  function setLink(event?: MouseEvent) {
+    const anchor = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    openLinkPopup(editor, anchor);
   }
 
   function insertTable(rows: number, cols: number) {

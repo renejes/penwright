@@ -2746,3 +2746,97 @@ body {
   border-radius: 4px;
   padding: 0 5px;
 }
+
+/* ─── Anchored Link Popover (Cmd+K / Toolbar) ────────────────── */
+
+.pw-link-popup {
+  position: fixed;
+  z-index: 1200;
+  width: 320px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--paper-bg, #ffffff);
+  border: 1px solid var(--border-color, #e4e4e7);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-family: var(--pw-ui-font, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+  font-size: 12.5px;
+  color: var(--text-color, #18181b);
+}
+
+.pw-link-popup-title {
+  font-weight: 600;
+  font-size: 12.5px;
+  color: var(--text-color, #18181b);
+}
+
+.pw-link-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--ink-muted, #71717a);
+}
+
+.pw-link-input {
+  padding: 6px 8px;
+  border: 1px solid var(--border-color, #d4d4d8);
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-family: inherit;
+  background: #ffffff;
+  color: var(--text-color, #18181b);
+  outline: none;
+}
+
+.pw-link-input:focus {
+  border-color: var(--accent, #c2410c);
+}
+
+.pw-link-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.pw-link-spacer {
+  flex: 1;
+}
+
+.pw-link-btn {
+  padding: 5px 10px;
+  border: 1px solid var(--border-color, #d4d4d8);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-color, #18181b);
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.pw-link-btn:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.pw-link-btn-primary {
+  background: var(--accent, #c2410c);
+  border-color: var(--accent, #c2410c);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.pw-link-btn-primary:hover {
+  background: var(--accent-hover, #9a3412);
+}
+
+.pw-link-btn-danger {
+  color: #b91c1c;
+  border-color: transparent;
+}
+
+.pw-link-btn-danger:hover {
+  background: #fef2f2;
+}

@@ -192,7 +192,14 @@ export const editorLib = {
   // Page break
   pageBreakLabel: 'Page Break',
 
-  // Link prompt (Cmd+K)
+  // Link popover (Cmd+K / toolbar)
   linkPrompt: 'URL:',
+  linkPopupTitle: 'Insert Link',
+  linkPopupEditTitle: 'Edit Link',
+  linkUrlLabel: 'URL',
+  linkTextLabel: 'Text',
+  linkTextPlaceholder: 'Link text (optional)',
+  linkApply: 'Apply',
+  linkRemove: 'Remove',
 };
 export type EditorLibMessages = typeof editorLib;

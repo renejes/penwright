@@ -1,7 +1,8 @@
-import { Editor, Extension } from '@tiptap/core';
+import { Editor, Extension, textInputRule } from '@tiptap/core';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
 import Link from '@tiptap/extension-link';
+import { cleanPastedHtml } from '../../shared/pasteClean';
 import { TypstRawBlock } from './typstRawBlock';
 import { TypstImage } from './typstImage';
 import { TypstTable, TypstTableRow, TypstTableCell, TypstTableHeader, TableParams } from './typstTable';
@@ -23,7 +24,7 @@ import { SlashCommands } from './slashCommands';
 import { CommentDecorations } from './commentDecorations';
 import { SearchDecorations } from './searchDecorations';
 import { PageMarkers } from './pageMarkers';
-import { t } from '../../shared/i18n/store.svelte';
+import { openLinkPopup } from './linkPopup';
 
 /**
  * Sets the spellcheck language on the ProseMirror editor element.
@@ -40,26 +41,24 @@ export function setEditorLanguage(editor: Editor, lang: string): void {
   el.setAttribute('lang', bcp47);
 }
 
-/** Cmd+K shortcut for inserting/editing links */
+/** Subtle typographic prose shortcuts (`-- ` → `– `, `...` → `…`), undoable via Cmd+Z. */
+const TypographicInput = Extension.create({
+  name: 'typographicInput',
+  addInputRules() {
+    return [
+      textInputRule({ find: /(?:^|[\s([„"'])(--\s)$/, replace: '– ' }),
+      textInputRule({ find: /(\.\.\.)$/, replace: '…' }),
+    ];
+  },
+});
+
+/** Cmd+K shortcut for inserting/editing links via anchored popover */
 const LinkShortcut = Extension.create({
   name: 'linkShortcut',
   addKeyboardShortcuts() {
     return {
       'Mod-k': () => {
-        const { editor } = this;
-        const previousUrl = editor.getAttributes('link').href;
-        const url = window.prompt(t().editorLib.linkPrompt, previousUrl || 'https://');
-        if (url === null) return false;
-        if (url === '') {
-          editor.chain().focus().extendMarkRange('link').unsetLink().run();
-        } else {
-          editor
-            .chain()
-            .focus()
-            .extendMarkRange('link')
-            .setLink({ href: url })
-            .run();
-        }
+        openLinkPopup(this.editor);
         return true;
       },
     };
@@ -180,6 +179,9 @@ export function createEditor(
       attributes: {
         spellcheck: 'true',
       },
+      transformPastedHTML(html) {
+        return cleanPastedHtml(html);
+      },
     },
     extensions: [
       StarterKit.configure({
@@ -191,6 +193,7 @@ export function createEditor(
         HTMLAttributes: { target: null, rel: null },
       }),
       LinkShortcut,
+      TypographicInput,
       SlashCommands,
       TypstRawBlock,
       TypstImage,

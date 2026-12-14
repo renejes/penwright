@@ -103,7 +103,7 @@ Optional vor 1.0; nicht launch-blocking.
 
 | Feature | Status | Was fehlt |
 |---------|--------|-----------|
-| Find/Replace (Single-File) | Funktional | DOM-basiert statt TipTap-aware, kann bei Edge Cases Treffer uebersehen |
+| Find/Replace (Single-File) | ✅ ProseMirror-nativ über Inline-Marks hinweg (inkl. Aa / Ganzes Wort / Auswahl-Vorausfüllung) | — |
 | i18n / Lokalisierung | ✅ vollständig (EN + DE, zur Laufzeit umschaltbar) | — |
 
 ---

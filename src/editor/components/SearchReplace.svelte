@@ -21,6 +21,8 @@
   let searchTerm = $state('');
   let replaceTerm = $state('');
   let showReplace = $state(false);
+  let caseSensitive = $state(false);
+  let wholeWord = $state(false);
   let matchCount = $state(0);
   let currentMatch = $state(0);
   // ProseMirror positions of the current matches. NEVER touch the editor's
@@ -29,7 +31,16 @@
   let matches: SearchMatch[] = [];
 
   onMount(() => {
+    // Seed the search box with the current single-line selection, if any.
+    const { from, to } = editor.state.selection;
+    if (from < to) {
+      const sel = editor.state.doc.textBetween(from, to, '\n');
+      if (sel && !sel.includes('\n') && sel.length <= 120) {
+        searchTerm = sel;
+      }
+    }
     searchInput?.focus();
+    searchInput?.select();
   });
 
   // The doc the current `matches` were computed against — positions go stale
@@ -37,7 +48,7 @@
   let matchesDoc: unknown = null;
 
   function performSearch() {
-    matches = findSearchMatches(editor, searchTerm);
+    matches = findSearchMatches(editor, searchTerm, { caseSensitive, wholeWord });
     matchesDoc = editor.state.doc;
     matchCount = matches.length;
     currentMatch = matchCount > 0 ? 1 : 0;
@@ -49,7 +60,7 @@
    *  keeps the current index clamped so navigation stays sensible. */
   function ensureFreshMatches() {
     if (editor.state.doc === matchesDoc) return;
-    matches = findSearchMatches(editor, searchTerm);
+    matches = findSearchMatches(editor, searchTerm, { caseSensitive, wholeWord });
     matchesDoc = editor.state.doc;
     matchCount = matches.length;
     if (currentMatch > matchCount) currentMatch = matchCount;
@@ -86,8 +97,8 @@
    *  before replacing; on mismatch just re-search instead of corrupting text. */
   function isMatchFresh(m: SearchMatch): boolean {
     if (m.to > editor.state.doc.content.size) return false;
-    const current = editor.state.doc.textBetween(m.from, m.to, '￼');
-    return current.toLowerCase() === searchTerm.toLowerCase();
+    const current = editor.state.doc.textBetween(m.from, m.to, '\uFFFC');
+    return caseSensitive ? current === searchTerm : current.toLowerCase() === searchTerm.toLowerCase();
   }
 
   function replaceOne() {
@@ -103,7 +114,7 @@
     // Re-scan the updated doc; continue at the first match AFTER the
     // replacement so replacing "cat" → "cats" doesn't re-target the same spot.
     const replacedEnd = m.from + replaceTerm.length;
-    matches = findSearchMatches(editor, searchTerm);
+    matches = findSearchMatches(editor, searchTerm, { caseSensitive, wholeWord });
     matchesDoc = editor.state.doc;
     matchCount = matches.length;
     const nextIdx = matches.findIndex((x) => x.from >= replacedEnd);
@@ -149,10 +160,11 @@
     onClose();
   }
 
-  // React to search term changes
+  // React to search term or option changes
   $effect(() => {
-    // Access searchTerm to create dependency
-    const _ = searchTerm;
+    void searchTerm;
+    void caseSensitive;
+    void wholeWord;
     performSearch();
   });
 
@@ -176,6 +188,20 @@
         {currentMatch}/{matchCount}
       {/if}
     </span>
+    <button
+      class="search-nav-btn"
+      class:active={caseSensitive}
+      onclick={() => (caseSensitive = !caseSensitive)}
+      title={t().editor.searchCaseSensitive}
+      aria-pressed={caseSensitive}
+    >Aa</button>
+    <button
+      class="search-nav-btn"
+      class:active={wholeWord}
+      onclick={() => (wholeWord = !wholeWord)}
+      title={t().editor.searchWholeWord}
+      aria-pressed={wholeWord}
+    >W</button>
     <button class="search-nav-btn" onclick={prevMatch} title={t().editor.searchPrevious}>&#x25B2;</button>
     <button class="search-nav-btn" onclick={nextMatch} title={t().editor.searchNext}>&#x25BC;</button>
     <button class="search-nav-btn" onclick={() => (showReplace = !showReplace)} title={t().editor.searchToggleReplace} class:active={showReplace}>

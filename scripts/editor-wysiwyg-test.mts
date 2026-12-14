@@ -5,6 +5,7 @@ import { formatEditorCitation, type EditorCitationEntry } from '../src/shared/ci
 import { buildBundledFontFaces, editorStyleToCssVars } from '../src/shared/editorStyle.ts';
 import { buildExportModel } from '../src/shared/exportContext.ts';
 import { matchHeadingPages, normalizeHeadingKey } from '../src/shared/headingPageMatch.ts';
+import { cleanPastedHtml } from '../src/shared/pasteClean.ts';
 import { DEFAULT_PROJECT_STYLE, sanitizeProjectStyle } from '../src/shared/styleTypes.ts';
 
 let passed = 0;
@@ -218,6 +219,20 @@ check('keeps #figure(table(...)) verbatim when inner table uses table.cell or ex
   const doc2 = deserializeTypst(withExprCap);
   assert.equal(doc2.content?.[0].type, 'typstRawBlock');
   assert.equal(serializeTypst(doc2), withExprCap);
+});
+
+console.log('\ncleanPastedHtml');
+
+check('strips Word/Google Docs inline styles, comments, and bogus normal-weight <b> wrapper', () => {
+  const gdocs = '<!--StartFragment--><b style="font-weight:normal;" id="docs-internal"><p style="font-family:Arial;color:#333"><span style="background:yellow">Hallo</span> <strong class="x">Welt</strong></p></b><!--EndFragment-->';
+  const out = cleanPastedHtml(gdocs);
+  assert.equal(out, '<p>Hallo <strong>Welt</strong></p>');
+});
+
+check('preserves semantic links and table spans while dropping javascript: hrefs and <style>', () => {
+  const dirty = '<style>.a{color:red}</style><p><a href="https://example.com" style="color:blue">Link</a> <a href="javascript:alert(1)">Bad</a></p><table><tr><td colspan="2" bgcolor="#eee">Cell\u200B</td></tr></table>';
+  const out = cleanPastedHtml(dirty);
+  assert.equal(out, '<p><a href="https://example.com">Link</a> <a>Bad</a></p><table><tr><td colspan="2">Cell</td></tr></table>');
 });
 
 console.log(`\n${passed} passed`);
