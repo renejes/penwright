@@ -1,22 +1,24 @@
 import type { HistoryMessages } from '../en/history';
 
 export const history: HistoryMessages = {
+  tabVersions: 'Fassungen',
+  tabAutoAi: 'Auto & KI',
   openButton: 'Verlauf & Wiederherstellen',
   openButtonAria: 'Verlauf und Wiederherstellen öffnen',
   title: 'Verlauf & Wiederherstellen',
-  intro: 'Automatische Kopien und KI-Bearbeitungen, die du zurückholen kannst. Kapitelversionen liegen im Reiter Projekt.',
+  intro: 'Benannte Kapitelfassungen, Auto-Backups und KI-Änderungen an einem Ort.',
 
-  versionsTitle: 'Versionen',
-  versionsDesc: 'Eine Version ist ein Kapitel. Du benennst sie, öffnest sie zum Lesen oder Bearbeiten und tauschst sie im Reiter Projekt mit der lebenden Datei.',
-  versionsEmpty: 'Die Versionen stehen im Reiter Projekt.',
+  versionsTitle: 'Fassungen',
+  versionsDesc: 'Benannte Kapitelkopien zum Lesen, Bearbeiten oder Tauschen mit der Hauptfassung.',
+  versionsEmpty: 'Noch keine gespeicherten Fassungen.',
 
   backupsTitle: 'Auto-Backups',
-  backupsDesc: 'Automatische Kopien alle paar Minuten — dein Absturzschutz.',
+  backupsDesc: 'Automatische Sicherheitskopien — dein aktueller Stand wird vor dem Wiederherstellen automatisch gesichert.',
   backupsEmpty: 'Noch keine Auto-Backups.',
   restore: 'Wiederherstellen',
 
   aiTitle: 'KI-Änderungen',
-  aiDesc: 'Die letzten KI-Bearbeitungen im ganzen Projekt einzeln rückgängig machen — auch in Dateien, die nicht geöffnet sind.',
+  aiDesc: 'Die letzten KI-Bearbeitungen im ganzen Projekt einzeln rückgängig machen.',
   aiEntryTitle: 'KI-Bearbeitung',
   aiEmpty: 'Keine KI-Bearbeitungen zum Rückgängigmachen in diesem Projekt.',
   aiNoFile: 'Öffne eine Datei, um ihre KI-Bearbeitungen zu sehen.',

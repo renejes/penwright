@@ -264,6 +264,11 @@ const restored = await project.restoreBackup(stamp);
 assert.equal(restored.ok, true);
 assert.equal(fs.text.get(chapter), backedChapter);
 assert.equal(project.currentContent, backedChapter);
+const afterRestoreBackups = await project.projectBackups();
+assert.equal(afterRestoreBackups.length, 2, 'restoreBackup snapshots the current state before overwriting');
+const safetySnap = afterRestoreBackups.find((b) => b.timestamp !== stamp);
+assert.ok(safetySnap, 'safety backup has its own timestamp');
+assert.equal(fs.text.get(`penwright/backups/${safetySnap!.timestamp}/${chapter}`), 'changed', 'safety backup preserved pre-restore edits');
 
 const second = await project.createProjectBackup(1);
 assert.ok(second);

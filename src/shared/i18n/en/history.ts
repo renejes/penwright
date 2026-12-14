@@ -1,21 +1,23 @@
-/** Unified "History & Restore" hub — Versions + Auto-backups + AI changes in one place. */
+/** Unified History view inside the Project tab — Versions + Auto-backups + AI changes in one place. */
 export const history = {
+  tabVersions: 'Versions',
+  tabAutoAi: 'Auto & AI',
   openButton: 'History & Restore',
   openButtonAria: 'Open history and restore',
   title: 'History & Restore',
-  intro: 'Automatic copies and AI edits you can get back. Chapter versions live in the Project tab.',
+  intro: 'Manual chapter versions, automatic backups, and AI edits in one place.',
 
   versionsTitle: 'Versions',
-  versionsDesc: 'A version is one chapter. You name it, open it to read or to edit, and swap it with the living chapter in the Project tab.',
-  versionsEmpty: 'Versions are listed in the Project tab.',
+  versionsDesc: 'Named chapter copies you can read, edit, or swap back as the main chapter.',
+  versionsEmpty: 'No saved versions yet.',
 
   backupsTitle: 'Auto-backups',
-  backupsDesc: 'Automatic copies every few minutes — your crash safety net.',
+  backupsDesc: 'Automatic multi-file snapshots — restoring saves your current state first.',
   backupsEmpty: 'No auto-backups yet.',
   restore: 'Restore',
 
   aiTitle: 'AI changes',
-  aiDesc: 'Undo the most recent AI edits anywhere in this project, one at a time — including files you do not have open.',
+  aiDesc: 'Undo recent AI edits across the whole project, one at a time.',
   aiEntryTitle: 'AI edit',
   aiEmpty: 'No AI edits to undo in this project.',
   aiNoFile: 'Open a file to see its AI edits.',

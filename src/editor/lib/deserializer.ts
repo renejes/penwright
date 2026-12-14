@@ -131,9 +131,10 @@ function splitIntoBlocks(text: string): SourceBlock[] {
   const blocks: SourceBlock[] = [];
   let current: string[] = [];
   let currentAttached = false;
-  let inCodeBlock = false;
-  let inBlockComment = false;
+  let codeFenceTicks = 0;
+  let blockCommentDepth = 0;
   let inMath = false;
+  let inStr = false;
 
   /**
    * What is open, innermost last — and with it, which MODE we are in. Typst has
@@ -197,8 +198,6 @@ function splitIntoBlocks(text: string): SourceBlock[] {
    * `// TODO: die ( hier` no longer swallows it.
    */
   const scanLine = (line: string): void => {
-    let inStr = false;
-
     for (let ci = 0; ci < line.length; ci++) {
       const c = line[ci];
       // Odd run of backslashes = this character is escaped. Looking back a
@@ -208,8 +207,9 @@ function splitIntoBlocks(text: string): SourceBlock[] {
       while (ci - 1 - backslashes >= 0 && line[ci - 1 - backslashes] === '\\') backslashes++;
       const escaped = backslashes % 2 === 1;
 
-      if (inBlockComment) {
-        if (c === '*' && line[ci + 1] === '/') { inBlockComment = false; ci++; }
+      if (blockCommentDepth > 0) {
+        if (c === '/' && line[ci + 1] === '*') { blockCommentDepth++; ci++; }
+        else if (c === '*' && line[ci + 1] === '/') { blockCommentDepth--; ci++; }
         continue;
       }
       if (inStr) {
@@ -218,6 +218,17 @@ function splitIntoBlocks(text: string): SourceBlock[] {
         continue;
       }
       const code = inCode();
+      // Inside math mode (`$ … $`), brackets and parens are mathematical
+      // symbols — a half-open interval `$x in [0, 1)$` inside `#footnote[…]`
+      // must NOT push `'['` onto the markup delimiter stack. Only `$` (close
+      // math), `"` (math string literal), and comments are tracked here.
+      if (inMath) {
+        if (!escaped && c === '"') { inStr = true; continue; }
+        if (!escaped && c === '/' && line[ci + 1] === '/') break;
+        if (!escaped && c === '/' && line[ci + 1] === '*') { blockCommentDepth++; ci++; continue; }
+        if (!escaped && c === '$') { inMath = false; continue; }
+        continue;
+      }
       // Inline raw spans (`…`, ``…``) hold literal text — brackets, quotes, `$`,
       // and `//` inside them are never Typst delimiters or comments.
       if (!escaped && c === '`') {
@@ -271,7 +282,7 @@ function splitIntoBlocks(text: string): SourceBlock[] {
       // `statement` was a local that died with the line; a regression the moment
       // it became persistent state.
       if (!escaped && c === '/' && line[ci + 1] === '/') break;
-      if (!escaped && c === '/' && line[ci + 1] === '*') { inBlockComment = true; ci++; continue; }
+      if (!escaped && c === '/' && line[ci + 1] === '*') { blockCommentDepth++; ci++; continue; }
       // A `"` only opens a string in code mode; in markup it is a quotation mark.
       if (c === '"' && code) { inStr = true; continue; }
       // `#` opens code — but only FROM markup. In code it is not a mode switch.
@@ -334,24 +345,42 @@ function splitIntoBlocks(text: string): SourceBlock[] {
     }
 
     // A hash expression or statement that is still innermost at end of line has
-    // no delimiters left to close it — `#foo` and `#let x = 5` both end here.
-    while (stack.length > 0 && (stack[stack.length - 1] === '#' || stack[stack.length - 1] === '!')) {
-      stack.pop();
+    // no delimiters left to close it — `#foo` and `#let x = 5` both end here
+    // (unless a multi-line string is still open).
+    if (!inStr) {
+      while (stack.length > 0 && (stack[stack.length - 1] === '#' || stack[stack.length - 1] === '!')) {
+        stack.pop();
+      }
     }
   };
 
   for (const line of lines) {
-    const wasNested = inCodeBlock || inBlockComment || stack.length > 0;
+    const wasNested = codeFenceTicks > 0 || blockCommentDepth > 0 || inStr || stack.length > 0;
     const wasInMath = inMath;
 
-    // Track code block fences
-    if (line.trim().startsWith('```')) {
-      inCodeBlock = !inCodeBlock;
+    // Track multi-line fenced code blocks (3+ backticks). A single-line raw
+    // span like ```` ```typst #foo``` ```` closes on the same line and must
+    // NOT leave the rest of the file stuck inside a code block.
+    const trimmedFence = line.trim();
+    if (codeFenceTicks > 0) {
+      const closeMatch = trimmedFence.match(/^(`{3,})$/);
+      if (closeMatch && closeMatch[1].length >= codeFenceTicks) {
+        codeFenceTicks = 0;
+      }
+    } else if (blockCommentDepth === 0 && !inStr && !inMath) {
+      const openMatch = trimmedFence.match(/^(`{3,})/);
+      if (openMatch) {
+        const ticks = openMatch[1];
+        const restAfterOpen = trimmedFence.slice(ticks.length);
+        if (!restAfterOpen.includes(ticks)) {
+          codeFenceTicks = ticks.length;
+        }
+      }
     }
 
-    if (!inCodeBlock) scanLine(line);
+    if (codeFenceTicks === 0) scanLine(line);
 
-    const isNested = inCodeBlock || inBlockComment || stack.length > 0;
+    const isNested = codeFenceTicks > 0 || blockCommentDepth > 0 || inStr || stack.length > 0;
 
     // A heading line is its own block in Typst — no blank line required.
     // Without this, consecutive `=== a` / `==== b` lines (or a heading

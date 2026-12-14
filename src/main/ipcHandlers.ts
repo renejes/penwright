@@ -38,6 +38,7 @@ import {
   setPreviewMode,
   listProjectBackups,
   loadProjectBackup,
+  saveProjectBackup,
   getBackupConfig,
   setBackupConfig,
   getProjectPreferences,
@@ -1014,6 +1015,17 @@ export function setupIPC(): void {
 
     const files = loadProjectBackup(appState.projectDir, timestamp);
     if (files.length === 0) return { ok: false, restored: 0 };
+
+    // Safety net: snapshot the current working tree (including unsaved editor
+    // edits) before overwriting files so an accidental restore is reversible.
+    try {
+      const live = appState.currentFilePath
+        ? { absPath: appState.currentFilePath, content: appState.currentContent }
+        : undefined;
+      await saveProjectBackup(appState.projectDir, live);
+    } catch (err) {
+      console.warn('[penwright] Pre-restore safety backup failed:', err);
+    }
 
     let restored = 0;
     for (const f of files) {

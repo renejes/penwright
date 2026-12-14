@@ -56,8 +56,76 @@ export function styleTypDir(projectDir: string, rootFile: string | null): string
   return rootFile && fs.existsSync(rootFile) ? path.dirname(rootFile) : projectDir;
 }
 
+/** Top-level `#let` names that `generateStyleTypst` itself emits. */
+const GENERATED_TOP_LEVEL_LETS = new Set([
+  'style-colors',
+  'style-fonts',
+  'style-bleed',
+  '_credit-sep',
+  '_credit-label',
+  'figure-caption-credit',
+  'chapter-name',
+  'section-name',
+  'crop-marks',
+  'apply-style',
+]);
+
 /**
- * True when a `style.typ` exists that Penwright did not generate.
+ * True when a generated `style.typ` (line 1 carries `STYLE_TYPST_MARKER`) has
+ * hand-written top-level macros, imports, or rules appended outside the fenced
+ * `penwright:custom` block. Regenerating would silently delete them.
+ */
+function hasForeignTopLevelCode(styleTypSource: string): boolean {
+  const lines = styleTypSource.split(/\r?\n/);
+  let depth = 0;
+  let inBlockComment = false;
+  let prevTrimmed = '';
+
+  for (const raw of lines) {
+    const trimmed = raw.trim();
+    const atTopLevel = depth === 0 && !inBlockComment;
+
+    if (atTopLevel && trimmed.startsWith('#')) {
+      const letMatch = trimmed.match(/^#let\s+([\p{L}_][\p{L}\p{N}_-]*)/u);
+      if (letMatch) {
+        const name = letMatch[1];
+        const isSectionStyle = name.endsWith('-style') && prevTrimmed.startsWith('//   #show:');
+        if (!GENERATED_TOP_LEVEL_LETS.has(name) && !isSectionStyle) return true;
+      } else if (/^#(set|show|import|include)\b/.test(trimmed)) {
+        return true;
+      }
+    }
+
+    // Track brace/paren depth across top-level declarations (skipping strings & comments).
+    let inStr = false;
+    for (let i = 0; i < raw.length; i++) {
+      const ch = raw[i];
+      if (inBlockComment) {
+        if (ch === '*' && raw[i + 1] === '/') { inBlockComment = false; i++; }
+        continue;
+      }
+      if (inStr) {
+        if (ch === '\\') i++;
+        else if (ch === '"') inStr = false;
+        continue;
+      }
+      if (ch === '/' && raw[i + 1] === '/') break;
+      if (ch === '/' && raw[i + 1] === '*') { inBlockComment = true; i++; continue; }
+      if (ch === '"') { inStr = true; continue; }
+      if (ch === '{' || ch === '(') depth++;
+      else if (ch === '}' || ch === ')') depth = Math.max(0, depth - 1);
+    }
+
+    if (trimmed) prevTrimmed = trimmed;
+  }
+
+  return false;
+}
+
+/**
+ * True when a `style.typ` exists that Penwright did not generate, OR when a
+ * generated `style.typ` has hand-written top-level macros/rules added outside
+ * the `penwright:custom` block.
  *
  * Generated files carry `STYLE_TYPST_MARKER` on line 1. Anything else is the
  * author's own design system — typically a hand-written file defining macros
@@ -66,7 +134,63 @@ export function styleTypDir(projectDir: string, rootFile: string | null): string
  */
 export function isHandwrittenStyle(styleTypSource: string | null): boolean {
   if (styleTypSource === null) return false;
-  return styleTypSource.split('\n')[0].trim() !== STYLE_TYPST_MARKER;
+  if (styleTypSource.split(/\r?\n/)[0].trim() !== STYLE_TYPST_MARKER) return true;
+  return hasForeignTopLevelCode(styleTypSource);
+}
+
+/**
+ * Looks for an authored design module imported by the document root under a
+ * name other than `style.typ` (e.g. `#import "design.typ": *` or
+ * `#import "lib/template.typ": template` paired with `#show: template`).
+ *
+ * Only consulted when the project does not already own a Penwright-generated
+ * `style.typ` — a managed project that also imports a helper `macros.typ`
+ * remains editable.
+ */
+export function findImportedHandwrittenDesign(
+  projectDir: string,
+  rootFile: string | null,
+): string | null {
+  if (!rootFile || !fs.existsSync(rootFile)) return null;
+  let rootSource: string;
+  try {
+    rootSource = fs.readFileSync(rootFile, 'utf-8');
+  } catch {
+    return null;
+  }
+
+  const rootDir = path.dirname(rootFile);
+  const resolvedProject = path.resolve(projectDir);
+  const showApplied = new Set<string>();
+  for (const m of rootSource.matchAll(/^\s*#show:\s*([\p{L}_][\p{L}\p{N}_-]*)/gmu)) {
+    showApplied.add(m[1]);
+  }
+
+  const importRe = /^\s*#import\s+"([^"]+\.typ)"(?:\s*:\s*([^\n]+))?/gm;
+  for (const m of rootSource.matchAll(importRe)) {
+    const spec = m[1].trim();
+    if (!spec || spec.startsWith('@')) continue;
+    const abs = path.resolve(rootDir, spec);
+    if (!abs.startsWith(resolvedProject + path.sep) && abs !== resolvedProject) continue;
+    if (path.basename(abs) === STYLE_TYP_BASENAME) continue;
+    if (!fs.existsSync(abs)) continue;
+
+    let src: string;
+    try {
+      src = fs.readFileSync(abs, 'utf-8');
+    } catch {
+      continue;
+    }
+    if (src.split(/\r?\n/)[0].trim() === STYLE_TYPST_MARKER) continue;
+
+    const hasStylingRules = /\b(?:set\s+(?:page|text|par|heading)\s*\(|show\s+(?:heading|page|text|quote|raw|figure|table)\b)/.test(src);
+    const hasAppliedTemplate = Array.from(showApplied).some(fn =>
+      new RegExp(`#let\\s+${fn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(src),
+    );
+    if (hasStylingRules || hasAppliedTemplate) return abs;
+  }
+
+  return null;
 }
 
 /** Folders a design file never lives in — and that a scan must not descend. */
@@ -148,11 +272,19 @@ export function findStyleTypFiles(projectDir: string, maxDepth = 1): StyleTypLoc
 export function isDesignAdopted(projectDir: string, currentFile: string | null = null): boolean {
   const rootFile = resolveDesignRoot(projectDir, currentFile);
   const styleTypPath = path.join(styleTypDir(projectDir, rootFile), STYLE_TYP_BASENAME);
-  if (isHandwrittenStyle(readStyleTyp(styleTypPath))) return false;
+  const resolvedSource = readStyleTyp(styleTypPath);
+  if (isHandwrittenStyle(resolvedSource)) return false;
   // …and anywhere else in the project. Asking only the resolved path answered
   // "adopted" for a project that plainly owns an authored design, because the
   // resolution had wandered off to a folder with no `style.typ` at all.
-  return !findStyleTypFiles(projectDir).some(s => s.authored);
+  const existing = findStyleTypFiles(projectDir);
+  if (existing.some(s => s.authored)) return false;
+  // No Penwright-generated style.typ yet: check whether the root imports an
+  // authored design module under another name (e.g. `design.typ`, `template.typ`).
+  if (resolvedSource === null && existing.length === 0) {
+    if (findImportedHandwrittenDesign(projectDir, rootFile)) return false;
+  }
+  return true;
 }
 
 /** Reads `style.typ` from disk, or null if absent/unreadable. */
@@ -238,9 +370,13 @@ export function planStyleWrites(args: {
   // `style.typ` ANYWHERE inside it settles the question — see `findStyleTypFiles`
   // for the four ordinary routes that used to walk past one.
   const existing = findStyleTypFiles(args.projectDir);
-  const authored = isHandwrittenStyle(readStyleTyp(resolved))
+  const resolvedSource = readStyleTyp(resolved);
+  const authored = isHandwrittenStyle(resolvedSource)
     ? resolved
-    : existing.find(s => s.authored)?.abs;
+    : existing.find(s => s.authored)?.abs
+      ?? (resolvedSource === null && existing.length === 0
+        ? findImportedHandwrittenDesign(args.projectDir, rootFile)
+        : null);
   if (authored) {
     return { ok: false, reason: 'handwritten-style', styleTypPath: authored };
   }

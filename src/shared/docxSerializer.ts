@@ -23,12 +23,17 @@
 import {
   AlignmentType,
   BorderStyle,
+  CommentRangeEnd,
+  CommentRangeStart,
+  CommentReference,
   Document,
   ExternalHyperlink,
   Footer,
   FootnoteReferenceRun,
+  Header,
   HeadingLevel,
   ImageRun,
+  InternalHyperlink,
   LevelFormat,
   Bookmark,
   PageBreak,
@@ -36,12 +41,15 @@ import {
   Packer,
   Paragraph,
   ShadingType,
+  SimpleField,
   Table,
   TableCell,
   TableOfContents,
   TableRow,
+  TabStopType,
   TextRun,
   WidthType,
+  type ICommentOptions,
   type IRunOptions,
 } from 'docx';
 import * as fs from 'fs';
@@ -56,6 +64,7 @@ import {
   matchBracket,
   classifyRawBlock,
   splitDesignChunks,
+  splitHeadingLabel,
   stripHeadingLabelContent,
   getPlainText,
   refWords,
@@ -67,6 +76,7 @@ import {
   svgSnippet,
   buildExportModel,
 } from './exportContext';
+import { splitTypstList } from './macroCall';
 
 // ─── Types (mirrors deserializer output) ─────────────────────
 
@@ -106,9 +116,28 @@ interface Resolved {
   headingFormats: NumberingLevelFormat[];
   /** Whether the style enables page numbering — drives the page-number footer. */
   pageNumbering: boolean;
+  /** Running page header / footer markup from `style.layout`. */
+  pageHeader: string;
+  pageFooter: string;
+  /** Table palette & geometry tokens from `style.elements.table`. */
+  tableHeaderBg: string;
+  tableHeaderTextColor: string | null;
+  tableBorderColor: string;
+  tableCellPaddingTwips: number;
+  tableAlternateRowFill: boolean;
   /** Photographer-credit caption parts (style.elements.figure). */
   creditSeparator: string;
   creditLabel: string;
+}
+
+/** A project margin comment to embed as a native Word comment. */
+export interface DocxCommentInput {
+  id: string;
+  anchor: string;
+  author: string;
+  date?: string;
+  body: string;
+  resolved?: boolean;
 }
 
 /** A Typst snippet rendered to a raster image (math, SVG). */
@@ -131,6 +160,8 @@ export interface SerializeDocxOptions {
    * raw Typst source into the document.
    */
   renderTypstSnippet?: (snippet: string) => Promise<RenderedSnippet | null>;
+  /** Unresolved project comments to export as native Word margin comments. */
+  comments?: DocxCommentInput[];
 }
 
 /**
@@ -164,6 +195,15 @@ interface DocxCtx {
    *  step with the labelMap numbers of labelled ones. */
   figureSeq: number;
   tableSeq: number;
+  /** Pending native Word comments matched by anchor text during inline conversion. */
+  pendingComments: Array<{
+    numId: number;
+    anchor: string;
+    author: string;
+    date?: Date;
+    body: string;
+    placed: boolean;
+  }>;
 }
 
 let activeCtx: DocxCtx | null = null;
@@ -261,22 +301,67 @@ export async function serializeDocx(
       push(renderBibliography(bibInfo.entries, resolved.lang, ctx));
     }
 
-    const splitCover = pastCover && cover.length > 0 && resolved.pageNumbering;
+    // Attach any unmatched comments to a subtle trailing anchor paragraph in the
+    // body so reviewer notes anchored to non-text blocks are never silently dropped.
+    const unplaced = ctx.pendingComments.filter((c) => !c.placed);
+    if (unplaced.length > 0) {
+      const target = body.length > 0 ? body : cover;
+      const anchorRuns: (CommentRangeStart | CommentRangeEnd | CommentReference | TextRun)[] = [];
+      for (const c of unplaced) {
+        c.placed = true;
+        anchorRuns.push(
+          new CommentRangeStart(c.numId),
+          new TextRun({ text: c.anchor ? `[${c.anchor}] ` : ' ', size: 16, color: '888888' }),
+          new CommentRangeEnd(c.numId),
+          new CommentReference(c.numId),
+        );
+      }
+      target.push(new Paragraph({ children: anchorRuns }));
+    }
+
+    const docxComments: ICommentOptions[] = ctx.pendingComments
+      .filter((c) => c.placed)
+      .map((c) => {
+        const initials = c.author
+          .split(/\s+/)
+          .filter(Boolean)
+          .map((w) => w[0]?.toUpperCase() ?? '')
+          .join('')
+          .slice(0, 3) || 'PW';
+        return {
+          id: c.numId,
+          author: c.author || 'Penwright',
+          initials,
+          ...(c.date ? { date: c.date } : {}),
+          children: c.body.split(/\r?\n/).map((line) => new Paragraph({ children: [new TextRun({ text: line })] })),
+        };
+      });
+
+    const runningHeader = resolved.pageHeader ? buildRunningHeader(resolved) : undefined;
+    const runningFooter = resolved.pageFooter
+      ? buildRunningFooter(resolved)
+      : resolved.pageNumbering
+        ? buildPageNumberFooter(resolved)
+        : undefined;
+    const headerFooterProps = {
+      ...(runningHeader ? { headers: { default: runningHeader } } : {}),
+      ...(runningFooter ? { footers: { default: runningFooter } } : {}),
+    };
+
+    const splitCover = pastCover && cover.length > 0 && (resolved.pageNumbering || !!runningHeader || !!runningFooter);
     const page = buildPageProperties(resolved).page;
     const sections = splitCover
       ? [
           { properties: { page }, children: cover },
           {
             properties: { page: { ...page, pageNumbers: { start: 1 } } },
-            footers: { default: buildPageNumberFooter(resolved) },
+            ...headerFooterProps,
             children: body,
           },
         ]
       : [{
           properties: { page },
-          ...(resolved.pageNumbering
-            ? { footers: { default: buildPageNumberFooter(resolved) } }
-            : {}),
+          ...headerFooterProps,
           children: [...cover, ...body],
         }];
 
@@ -286,6 +371,7 @@ export async function serializeDocx(
       numbering: buildNumbering(resolved),
       sections,
       footnotes,
+      ...(docxComments.length > 0 ? { comments: { children: docxComments } } : {}),
     });
 
     const raw = await Packer.toBuffer(document);
@@ -475,6 +561,24 @@ function resolveConfig(settings: DocumentSettings | null, style: ProjectStyle | 
   const lang = normalizeLang(settings?.lang || scraped?.lang);
   const headingNumbering = style?.headings.numbering ?? scraped?.headingNumbering ?? '';
 
+  const styleColorHex = (slot: string | undefined, fallback: string): string => {
+    if (!style || !slot) return fallback;
+    const raw = (style.colors as unknown as Record<string, string | undefined>)[slot] ?? slot;
+    const hex = colorToHex(raw);
+    return hex ?? fallback;
+  };
+  const cellPadTwips = (() => {
+    const raw = style?.elements.table.cellPadding?.trim();
+    if (!raw) return 100;
+    const m = raw.match(/^([\d.]+)(pt|mm|cm|in)$/);
+    if (!m) return 100;
+    const n = parseFloat(m[1]);
+    if (m[2] === 'pt') return Math.round(n * 20);
+    if (m[2] === 'mm') return Math.round(n * 56.6929);
+    if (m[2] === 'cm') return Math.round(n * 566.929);
+    return Math.round(n * 1440);
+  })();
+
   return {
     bodyFont,
     bodySize,
@@ -489,6 +593,13 @@ function resolveConfig(settings: DocumentSettings | null, style: ProjectStyle | 
     pageNumbering: style
       ? !!(style.layout.pageNumbering && style.layout.pageNumbering.trim())
       : !!scraped?.pageNumbering,
+    pageHeader: style?.layout.pageHeader?.trim() ?? '',
+    pageFooter: style?.layout.pageFooter?.trim() ?? '',
+    tableHeaderBg: style ? styleColorHex(style.elements.table.headerBackground, 'E8E8E8') : 'E8E8E8',
+    tableHeaderTextColor: style ? styleColorHex(style.elements.table.headerTextColor, '111111') : null,
+    tableBorderColor: style ? styleColorHex(style.elements.table.borderColor, 'CCCCCC') : 'CCCCCC',
+    tableCellPaddingTwips: cellPadTwips,
+    tableAlternateRowFill: !!style?.elements.table.alternateRowFill,
     creditSeparator: style?.elements.figure.creditSeparator ?? ' — ',
     creditLabel: style?.elements.figure.creditLabel ?? 'Photo: ',
   };
@@ -880,7 +991,12 @@ function buildStyles(r: Resolved) {
         name: 'Table Header',
         basedOn: 'Normal',
         next: 'Normal',
-        run: { bold: true, size: r.bodySize, font: r.bodyFont },
+        run: {
+          bold: true,
+          size: r.bodySize,
+          font: r.bodyFont,
+          ...(r.tableHeaderTextColor ? { color: r.tableHeaderTextColor } : {}),
+        },
         paragraph: {
           spacing: { before: 40, after: 40, line: 260 },
           alignment: AlignmentType.LEFT,
@@ -1230,9 +1346,15 @@ function convertNode(
       const alignment = mapAlignment(node.attrs?.textAlign as string);
 
       const toc = tocByNode.get(node);
-      const children = toc
+      const headingLabel = (typeof node.attrs?.label === 'string' && node.attrs.label.trim())
+        ? node.attrs.label.trim()
+        : splitHeadingLabel(node).label;
+      const children: (TextRun | ExternalHyperlink | InternalHyperlink | ImageRun | FootnoteReferenceRun | CommentRangeStart | CommentRangeEnd | CommentReference | Bookmark)[] = toc
         ? [new Bookmark({ id: toc.id, children: runs.children })]
-        : runs.children;
+        : [...runs.children];
+      if (headingLabel) {
+        children.push(new Bookmark({ id: refBookmarkId(headingLabel), children: [] }));
+      }
       elements.push(
         new Paragraph({
           heading: headingLevel,
@@ -1347,10 +1469,11 @@ function convertNode(
         const capSize = Math.max(18, (activeCtx?.resolved.bodySize ?? 22) - 2);
         const capRuns = capSrc ? parseInlineTypst(capSrc, { italics: true, size: capSize, color: '666666' }, fn) : [];
         footnoteId = fn.id;
+        const labelRun = new TextRun({ text: `${words.table} ${num}`.trim() + (capRuns.length ? ': ' : ''), bold: true, size: capSize, color: '666666' });
         elements.push(new Paragraph({
           style: 'Caption',
           children: [
-            new TextRun({ text: `${words.table} ${num}`.trim() + (capRuns.length ? ': ' : ''), bold: true, size: capSize, color: '666666' }),
+            ...(lbl ? [new Bookmark({ id: refBookmarkId(lbl), children: [labelRun] })] : [labelRun]),
             ...capRuns,
           ],
         }));
@@ -1595,8 +1718,18 @@ function isBibliographyBlock(node: TipTapNode): boolean {
 
 // ─── Inline Content ──────────────────────────────────────────
 
+type InlineChild =
+  | TextRun
+  | ExternalHyperlink
+  | InternalHyperlink
+  | ImageRun
+  | FootnoteReferenceRun
+  | CommentRangeStart
+  | CommentRangeEnd
+  | CommentReference;
+
 interface InlineResult {
-  children: (TextRun | ExternalHyperlink | ImageRun | FootnoteReferenceRun)[];
+  children: InlineChild[];
   nextFootnoteId: number;
 }
 
@@ -1607,7 +1740,7 @@ function convertInlineContent(
   footnoteId: number,
   bibEntries: BibEntry[],
 ): InlineResult {
-  const children: (TextRun | ExternalHyperlink | ImageRun | FootnoteReferenceRun)[] = [];
+  const children: InlineChild[] = [];
 
   for (let idx = 0; idx < nodes.length; idx++) {
     const node = nodes[idx];
@@ -1717,7 +1850,7 @@ function convertInlineContent(
       }
 
       if (!isLink) {
-        children.push(new TextRun(runOptions));
+        children.push(...emitTextWithComments(text, runOptions));
       }
     } else if (node.type === 'footnote') {
       const noteContent = (node.attrs?.content as string) ?? '';
@@ -1891,10 +2024,33 @@ function convertTable(
 ): { table: Table; nextFootnoteId: number } {
   const rows = node.content ?? [];
   const tableRows: TableRow[] = [];
+  const resolved = activeCtx?.resolved;
+  const contentWidthTwips = resolved
+    ? Math.max(2000, resolved.pageWidthTwips - resolved.margin.left - resolved.margin.right)
+    : 9000;
+  const colCount = Math.max(1, ...rows.map((r) => (r.content ?? []).length));
+  const colWidths = parseColumnWidthsTwips(
+    typeof node.attrs?.params === 'string' ? node.attrs.params : undefined,
+    colCount,
+    contentWidthTwips,
+  );
+  const pad = resolved?.tableCellPaddingTwips ?? 100;
+  const headerBg = resolved?.tableHeaderBg ?? 'E8E8E8';
+  const borderHex = resolved?.tableBorderColor ?? 'CCCCCC';
+  const altFill = resolved?.tableAlternateRowFill ?? false;
+  const cellBorders = {
+    top: { style: BorderStyle.SINGLE, size: 4, color: borderHex },
+    bottom: { style: BorderStyle.SINGLE, size: 4, color: borderHex },
+    left: { style: BorderStyle.SINGLE, size: 4, color: borderHex },
+    right: { style: BorderStyle.SINGLE, size: 4, color: borderHex },
+  };
 
-  for (const row of rows) {
+  for (let rowIdx = 0; rowIdx < rows.length; rowIdx++) {
+    const row = rows[rowIdx];
     const cells: TableCell[] = [];
-    for (const cell of row.content ?? []) {
+    const rowCells = row.content ?? [];
+    for (let colIdx = 0; colIdx < rowCells.length; colIdx++) {
+      const cell = rowCells[colIdx];
       const isHeader = cell.type === 'tableHeader';
       const cellContent = getBlockContent(cell);
       const runs = convertInlineContent(
@@ -1905,6 +2061,12 @@ function convertTable(
         bibEntries,
       );
       footnoteId = runs.nextFootnoteId;
+      const cellWidth = colWidths[colIdx] ?? Math.floor(contentWidthTwips / colCount);
+      const rowShading = isHeader
+        ? { type: ShadingType.CLEAR, fill: headerBg, color: 'auto' }
+        : altFill && rowIdx > 0 && rowIdx % 2 === 0
+          ? { type: ShadingType.CLEAR, fill: 'F4F4F5', color: 'auto' }
+          : undefined;
 
       // Use a named paragraph style for headers/cells so inline marks
       // (italic, color, links) are preserved — previously the bold was
@@ -1912,28 +2074,99 @@ function convertTable(
       // silently stripped every other mark.
       cells.push(
         new TableCell({
+          width: { size: cellWidth, type: WidthType.DXA },
+          margins: { top: pad, bottom: pad, left: pad, right: pad },
+          borders: cellBorders,
           children: [
             new Paragraph({
               style: isHeader ? 'TableHeader' : 'TableCell',
               children: runs.children,
             }),
           ],
-          shading: isHeader
-            ? { type: ShadingType.SOLID, color: 'E8E8E8' }
-            : undefined,
+          shading: rowShading,
         }),
       );
     }
-    tableRows.push(new TableRow({ children: cells }));
+    tableRows.push(new TableRow({ children: cells, tableHeader: rowIdx === 0 && rowCells.some((c) => c.type === 'tableHeader') }));
   }
 
   return {
     table: new Table({
       rows: tableRows,
-      width: { size: 100, type: WidthType.PERCENTAGE },
+      columnWidths: colWidths,
+      width: { size: colWidths.reduce((a, b) => a + b, 0), type: WidthType.DXA },
     }),
     nextFootnoteId: footnoteId,
   };
+}
+
+/**
+ * Resolves a Typst `columns:` parameter (`3`, `(1fr, 2fr)`, `(3cm, auto, 1fr)`,
+ * `(30%, 70%)`) into concrete DXA twip widths summing to `contentWidthTwips`.
+ */
+function parseColumnWidthsTwips(
+  params: string | undefined,
+  colCount: number,
+  contentWidthTwips: number,
+): number[] {
+  const equal = () => {
+    const w = Math.max(400, Math.floor(contentWidthTwips / colCount));
+    return Array.from({ length: colCount }, () => w);
+  };
+  if (!params) return equal();
+  const tupleMatch = params.match(/\bcolumns\s*:\s*\(([^)]+)\)/);
+  if (!tupleMatch) return equal();
+
+  const rawInner = tupleMatch[1];
+  const spans = splitTypstList(rawInner);
+  const items = (spans ? spans.map((sp) => rawInner.slice(sp.start, sp.end)) : rawInner.split(','))
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (items.length === 0) return equal();
+
+  const fixed: (number | null)[] = [];
+  const weights: number[] = [];
+  let fixedSum = 0;
+
+  for (let i = 0; i < colCount; i++) {
+    const spec = items[i % items.length];
+    const pct = spec.match(/^([\d.]+)%$/);
+    const fr = spec.match(/^([\d.]+)fr$/);
+    const unit = spec.match(/^([\d.]+)(cm|mm|pt|in)$/);
+    if (pct) {
+      const tw = Math.max(400, Math.round((parseFloat(pct[1]) / 100) * contentWidthTwips));
+      fixed.push(tw);
+      weights.push(0);
+      fixedSum += tw;
+    } else if (unit) {
+      const n = parseFloat(unit[1]);
+      const mult = unit[2] === 'cm' ? 566.929 : unit[2] === 'mm' ? 56.6929 : unit[2] === 'pt' ? 20 : 1440;
+      const tw = Math.max(400, Math.round(n * mult));
+      fixed.push(tw);
+      weights.push(0);
+      fixedSum += tw;
+    } else if (fr) {
+      fixed.push(null);
+      weights.push(Math.max(0.1, parseFloat(fr[1])));
+    } else {
+      // `auto` or unknown expression shares remaining width proportionally.
+      fixed.push(null);
+      weights.push(1);
+    }
+  }
+
+  const totalWeight = weights.reduce((a, b) => a + b, 0);
+  const remaining = Math.max(totalWeight > 0 ? 400 * weights.filter((w) => w > 0).length : 0, contentWidthTwips - fixedSum);
+  const raw = fixed.map((tw, i) =>
+    tw !== null ? tw : Math.max(400, Math.round((weights[i] / totalWeight) * remaining)),
+  );
+  // Scale down proportionally if fixed widths overflow the text measure.
+  const sum = raw.reduce((a, b) => a + b, 0);
+  if (sum > contentWidthTwips && sum > 0) {
+    const scale = contentWidthTwips / sum;
+    return raw.map((w) => Math.max(300, Math.round(w * scale)));
+  }
+  return raw;
 }
 
 // ─── Helpers ─────────────────────────────────────────────────
@@ -2064,10 +2297,24 @@ async function buildExportContext(
     unique.forEach((s, i) => { const r = results[i]; if (r) rendered.set(s, r); });
   }
 
+  const pendingComments = (opts.comments ?? [])
+    .filter((c) => !c.resolved && (c.body ?? '').trim().length > 0)
+    .map((c, idx) => {
+      const parsedDate = c.date ? new Date(c.date) : undefined;
+      return {
+        numId: idx + 1,
+        anchor: (c.anchor ?? '').trim(),
+        author: (c.author ?? 'Penwright').trim(),
+        date: parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate : undefined,
+        body: c.body.trim(),
+        placed: false,
+      };
+    });
+
   return {
     baseDir, resolved, bibEntries, labelMap, rendered,
     citationMode, numericOrder, bibStyle, seenCites: new Set<string>(), orderedInstance: 1,
-    figureSeq: 0, tableSeq: 0,
+    figureSeq: 0, tableSeq: 0, pendingComments,
   };
 }
 
@@ -2153,15 +2400,20 @@ function renderRawBlock(
         let w = Math.max(1, Math.round(r.widthPx * 96 / r.ppi));
         let h = Math.max(1, Math.round(r.heightPx * 96 / r.ppi));
         if (w > 600) { const s = 600 / w; w = 600; h = Math.max(1, Math.round(h * s)); }
-        const kids: (ImageRun | TextRun)[] = [new ImageRun({ data: r.png, transformation: { width: w, height: h }, type: 'png' })];
+        const kids: (ImageRun | TextRun | Bookmark)[] = [new ImageRun({ data: r.png, transformation: { width: w, height: h }, type: 'png' })];
         if (numberText) kids.push(new TextRun({ text: `    ${numberText}` }));
+        if (desc.label) kids.push(new Bookmark({ id: refBookmarkId(desc.label), children: [] }));
         return { elements: [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 80, after: 120 }, children: kids })], nextFootnoteId: footnoteId };
       }
       const tex = desc.tex.replace(/^\$\s*|\s*\$$/g, '');
       return {
         elements: [new Paragraph({
           alignment: AlignmentType.CENTER,
-          children: [new TextRun({ text: tex, italics: true }), ...(numberText ? [new TextRun({ text: `    ${numberText}` })] : [])],
+          children: [
+            new TextRun({ text: tex, italics: true }),
+            ...(numberText ? [new TextRun({ text: `    ${numberText}` })] : []),
+            ...(desc.label ? [new Bookmark({ id: refBookmarkId(desc.label), children: [] })] : []),
+          ],
         })],
         nextFootnoteId: footnoteId,
       };
@@ -2183,9 +2435,13 @@ function renderRawBlock(
       const captionRuns = captionSrc
         ? parseInlineTypst(captionSrc, { italics: true, size: Math.max(18, (activeCtx?.resolved.bodySize ?? 22) - 2), color: '666666' }, fn)
         : [];
+      const capLabelRun = new TextRun({ text: `${numWord} ${num}`.trim() + (captionRuns.length ? ': ' : ''), bold: true, size: Math.max(18, (activeCtx?.resolved.bodySize ?? 22) - 2), color: '666666' });
       const captionPara = new Paragraph({
         style: 'Caption',
-        children: [new TextRun({ text: `${numWord} ${num}`.trim() + (captionRuns.length ? ': ' : ''), bold: true, size: Math.max(18, (activeCtx?.resolved.bodySize ?? 22) - 2), color: '666666' }), ...captionRuns],
+        children: [
+          ...(desc.label ? [new Bookmark({ id: refBookmarkId(desc.label), children: [capLabelRun] })] : [capLabelRun]),
+          ...captionRuns,
+        ],
       });
       if (isTable) {
         els.push(parseTypstTable(desc.tableSrc, fn));
@@ -2334,7 +2590,9 @@ function parseTypstTable(tableSrc: string, fn: FnState): Table {
         const runs = parseInlineTypst(stripped, {}, fn);
         return new TableCell({
           children: [new Paragraph({ style: isHeader ? 'TableHeader' : 'TableCell', children: runs.length ? runs : [new TextRun({ text: '' })] })],
-          shading: isHeader ? { type: ShadingType.SOLID, color: 'E8E8E8' } : undefined,
+          shading: isHeader
+            ? { type: ShadingType.CLEAR, fill: activeCtx?.resolved.tableHeaderBg ?? 'E8E8E8', color: 'auto' }
+            : undefined,
         });
       }),
     }));
@@ -2349,7 +2607,7 @@ interface FnState {
   id: number;
 }
 
-type InlineRun = TextRun | ExternalHyperlink | FootnoteReferenceRun;
+type InlineRun = TextRun | ExternalHyperlink | InternalHyperlink | FootnoteReferenceRun;
 
 /**
  * Parses a fragment of Typst markup into Word runs. Recovers the inline
@@ -2515,24 +2773,123 @@ function renderAtRef(name: string): InlineRun[] {
   return renderCitation(name, activeCtx?.bibEntries ?? []);
 }
 
-// ─── Cross-reference resolution ──────────────────────────────
+// ─── Cross-reference resolution & bookmarks ──────────────────
 
-function renderReference(label: string, _refType: string): TextRun[] {
+/** Sanitizes a Typst `<label>` into a valid OOXML bookmark id (<= 40 chars). */
+function refBookmarkId(label: string): string {
+  const safe = label.replace(/[^A-Za-z0-9_]/g, '_').slice(0, 32);
+  return `pw_ref_${safe || 'target'}`;
+}
+
+function renderReference(label: string, _refType: string): (TextRun | InternalHyperlink)[] {
   const ctx = activeCtx;
   const w = refWords(ctx?.resolved.lang ?? 'en');
   const t = ctx?.labelMap.get(label);
   if (t) {
-    if (t.kind === 'equation') return [new TextRun({ text: t.numberText ?? `(${t.n})` })];
-    if (t.kind === 'heading') return [new TextRun({ text: `${w.section} ${t.numberText ?? t.n}`.trim() })];
-    const word = t.kind === 'figure' ? w.figure : t.kind === 'table' ? w.table : '';
-    return [new TextRun({ text: `${word} ${t.n}`.trim() })];
+    const display = t.kind === 'equation'
+      ? (t.numberText ?? `(${t.n})`)
+      : t.kind === 'heading'
+        ? `${w.section} ${t.numberText ?? t.n}`.trim()
+        : `${t.kind === 'figure' ? w.figure : t.kind === 'table' ? w.table : ''} ${t.n}`.trim();
+    return [new InternalHyperlink({
+      anchor: refBookmarkId(label),
+      children: [new TextRun({ text: display })],
+    })];
   }
   // Unknown label → readable fallback (strip the prefix).
   const bare = label.includes(':') ? label.split(':').slice(1).join(':') : label;
   return [new TextRun({ text: bare })];
 }
 
-// ─── Page-number footer ──────────────────────────────────────
+/**
+ * Splits a text run when one or more unplaced project comments match an anchor
+ * substring inside it, wrapping the matched span in native Word comment markers.
+ */
+function emitTextWithComments(text: string, runOptions: IRunOptions): InlineChild[] {
+  const pending = activeCtx?.pendingComments;
+  if (!pending || pending.length === 0 || !text) {
+    return [new TextRun(runOptions)];
+  }
+  for (const c of pending) {
+    if (c.placed || c.anchor.length < 2) continue;
+    const idx = text.indexOf(c.anchor);
+    if (idx === -1) continue;
+    c.placed = true;
+    const before = text.slice(0, idx);
+    const match = text.slice(idx, idx + c.anchor.length);
+    const after = text.slice(idx + c.anchor.length);
+    const out: InlineChild[] = [];
+    if (before) out.push(...emitTextWithComments(before, { ...runOptions, text: before }));
+    out.push(
+      new CommentRangeStart(c.numId),
+      new TextRun({ ...runOptions, text: match }),
+      new CommentRangeEnd(c.numId),
+      new CommentReference(c.numId),
+    );
+    if (after) out.push(...emitTextWithComments(after, { ...runOptions, text: after }));
+    return out;
+  }
+  return [new TextRun(runOptions)];
+}
+
+// ─── Running headers & footers ───────────────────────────────
+
+function buildRunningHeader(r: Resolved): Header {
+  return new Header({ children: [buildRunningBar(r.pageHeader, r)] });
+}
+
+function buildRunningFooter(r: Resolved): Footer {
+  return new Footer({ children: [buildRunningBar(r.pageFooter, r)] });
+}
+
+function buildRunningBar(markup: string, r: Resolved): Paragraph {
+  const barSize = Math.max(16, r.bodySize - 4);
+  const contentWidth = Math.max(2000, r.pageWidthTwips - r.margin.left - r.margin.right);
+  const parts = markup.split(/#h\s*\(\s*1fr\s*\)/);
+  const children: (TextRun | SimpleField)[] = [];
+
+  const emitFragment = (frag: string) => {
+    // Strip simple Typst text-styling wrappers while preserving inner content.
+    const cleaned = frag
+      .replace(/#(?:text|emph|strong|smallcaps|upper)\s*(?:\([^)]*\))?\s*\[([^\]]*)\]/g, '$1')
+      .replace(/#upper\s*\(\s*"([^"]*)"\s*\)/g, (_, s: string) => s.toUpperCase());
+
+    const tokenRe = /(\{chapter\}|#chapter-name\(\)|\{section\}|#section-name\(\)|\{page\}|#counter\(page\)\.display\([^)]*\))/g;
+    let last = 0;
+    for (const m of cleaned.matchAll(tokenRe)) {
+      const idx = m.index ?? 0;
+      const before = cleaned.slice(last, idx);
+      if (before) children.push(new TextRun({ text: before, size: barSize, font: r.bodyFont, color: '666666' }));
+      const tok = m[1];
+      if (tok === '{chapter}' || tok === '#chapter-name()') {
+        children.push(new SimpleField('STYLEREF "Heading 1"'));
+      } else if (tok === '{section}' || tok === '#section-name()') {
+        children.push(new SimpleField('STYLEREF "Heading 2"'));
+      } else {
+        children.push(new TextRun({ children: [PageNumber.CURRENT], size: barSize, font: r.bodyFont, color: '666666' }));
+      }
+      last = idx + tok.length;
+    }
+    const tail = cleaned.slice(last);
+    if (tail) children.push(new TextRun({ text: tail, size: barSize, font: r.bodyFont, color: '666666' }));
+  };
+
+  if (parts.length >= 2) {
+    emitFragment(parts[0].trimEnd());
+    children.push(new TextRun({ text: '\t', size: barSize, font: r.bodyFont }));
+    emitFragment(parts.slice(1).join(' ').trimStart());
+    return new Paragraph({
+      tabStops: [{ type: TabStopType.RIGHT, position: contentWidth }],
+      children,
+    });
+  }
+
+  emitFragment(parts[0].trim());
+  return new Paragraph({
+    alignment: AlignmentType.CENTER,
+    children,
+  });
+}
 
 function buildPageNumberFooter(r: Resolved): Footer {
   return new Footer({

@@ -307,10 +307,9 @@ Die Sidebar hat fuenf Tabs:
 - Der **Look** des Kapitels wird nicht mehr hier gesetzt — er lebt in der **Statusleiste**, während du das Kapitel bearbeitest (Kapitel-Look ▾ + der **✎**-Editor). Siehe [das Look-Modell](#design--das-look-modell).
 
 ### Project
-In diesem Tab speicherst du eine Kapitelversion. Siehe **[Versionen & Auto-Backup](#versionen--auto-backup)**. Kurzfassung:
-- **Version speichern** — legt eine benannte Kopie der `.typ`-Datei im aktiven Tab unter `versions/` ab
-- Jede Version hat ein **⋮**-Menü: Lesen, Bearbeiten, Zur Hauptfassung, Umbenennen, Löschen
-- **Verlauf & Wiederherstellen** — Auto-Backups und KI-Aenderungen. Die Kapitelversionen stehen in der Liste darueber
+Dieser Tab bündelt **Kapitelversionen**, **Auto-Backups** und **KI-Rückgängig** an einem Ort über den Umschalter (**Fassungen | Auto & KI**). Siehe **[Versionen & Auto-Backup](#versionen--auto-backup)**. Kurzfassung:
+- **Fassungen** — legt eine benannte Kopie der `.typ`-Datei im aktiven Tab unter `versions/` ab; jede Fassung hat ein **⋮**-Menü (Lesen, Bearbeiten, Zur Hauptfassung, Umbenennen, Löschen)
+- **Auto & KI** — KI-Änderungen im ganzen Projekt mit einem Klick zurückholen und Auto-Backups wiederherstellen (vor dem Wiederherstellen wird dein aktueller Stand automatisch als Sicherheits-Backup gesichert)
 
 ### Comments
 - Liste aller Kommentare zur **aktuellen Datei** oder **dem ganzen Projekt** (Tab oben im Panel)
@@ -415,7 +414,7 @@ Deshalb ist das `@`-Autocomplete reserviert fuer Citations (Citekeys sind konven
 
 ## Kommentare & Notizen
 
-Kommentare sind **gelbe Anmerkungen am Text**, die nur im Penwright-Editor sichtbar sind und **nicht** ins PDF/DOCX kompilieren. Geeignet fuer Selbstnotizen („hier noch Quelle ergaenzen") oder Betreuer-Feedback.
+Kommentare sind **gelbe Anmerkungen am Text** im Penwright-Editor. Sie werden **nicht** ins PDF kompiliert; **offene Kommentare** werden beim DOCX-Export automatisch als native **Word-Randkommentare** mitgegeben, damit Betreuer-Feedback sauber zwischen Penwright und Word wandert.
 
 **Speicherung:** Jeder Kommentar ist eine **eigene Markdown-Datei** im sichtbaren Ordner `comments/` im Projekt-Wurzelverzeichnis. Frontmatter (YAML) speichert Anker-Text, Datei, Autor, Datum, Status. Body ist freier Markdown — Listen, Links, Code-Snippets, alles erlaubt.
 
@@ -552,11 +551,12 @@ Ein **Doppelseiten-Bild** („Double-Truck" — ein Foto über zwei gegenüberli
 Das DOCX wird mit echten Word-Styles erzeugt und deckt jetzt die reichen akademischen Konstrukte ab, nicht nur Fliesstext:
 - **Multi-Chapter-faehig:** alle `#include`-Kapitel werden in den Output gemerged (das alte „nur die offene Datei"-Verhalten ist weg)
 - Ueberschriften, Bibliographie, Code-Bloecke und Zitate nutzen benannte Word-Styles — im Style-Panel einheitlich anpassbar
-- Seitengroesse, Raender, Schriftart, Schriftgroesse, Zeilenabstand werden aus deinen Typst `#set`-/Design-Settings uebernommen (z. B. A4 + Libertinus 11 pt); ein zentrierter **Seitenzahl-Footer** wird geschrieben, wenn das Design Seitennummerierung aktiviert
+- Seitengroesse, Raender, Schriftart, Schriftgroesse, Zeilenabstand werden aus deinen Typst `#set`-/Design-Settings uebernommen (z. B. A4 + Libertinus 11 pt); **Kopf- und Fusszeilen** aus `style.layout.pageHeader` / `pageFooter` werden als echte Word-Header/Footer exportiert (inkl. lebendiger `STYLEREF`-Felder fuer `{chapter}`/`{section}`, Rechts-Tabstopp fuer `#h(1fr)` und Seitenzahlen)
 - **Heading-Nummerierung live:** hat deine Typst-Datei `#set heading(numbering: "1.1")`, bekommen die Ueberschriften Word-Multilevel-Numbering. Wenn dein Betreuer Kapitel in Word umstellt, aktualisieren sich die Zahlen automatisch.
-- **Abbildungen** werden zu einem eingebetteten Bild plus „Abbildung N"-Caption; ein `#figure(table(…))` wird zu einer echten Word-Tabelle mit „Tabelle N"-Caption
+- **Abbildungen & Tabellen:** Abbildungen werden zu eingebetteten Bildern plus „Abbildung N"-Caption; `#figure(table(…))` und `#table(…)` werden zu echten Word-Tabellen mit proportionalen Spaltenbreiten (`columns: (1fr, 3fr)`, `%`, `cm`), Farben/Padding aus `style.json` und „Tabelle N"-Caption
 - **Formeln** (`$ … $` Display-Math) werden ueber das gebundelte Typst zu scharfen Bildern gerendert und behalten ihre Gleichungsnummer; **SVG-Abbildungen** werden genauso rasterisiert
-- **Cross-References** (`@fig:…` / `@tbl:…` / `@eq:…`) loesen zu „Abbildung 1" / „Tabelle 2" / „(3)" auf
+- **Klickbare Querverweise:** `@sec:…` / `@fig:…` / `@tbl:…` / `@eq:…` werden zu anklickbaren internen Word-Hyperlinks („Abschnitt 1.2" / „Abbildung 1" / „Tabelle 2" / „(3)"), die direkt zur jeweiligen Textmarke springen
+- **Native Word-Randkommentare:** offene Projekt-Kommentare aus `comments/` werden als echte Word-Kommentare am jeweiligen Ankertext eingebettet (erledigte Kommentare bleiben draussen)
 - **Fussnoten** werden zu echten Word-Fussnoten (inkl. ihrer Inline-Auszeichnung); verschachtelte und aufeinanderfolgende nummerierte Listen behalten die korrekte Nummerierung
 - Citations werden als `(Autor Jahr)` gerendert, oder als `[n]`, wenn der Bibliographie-Stil numerisch ist (IEEE, Vancouver, …); `#info` / `#tip` / `#warning` / …-Callouts werden zu einer schattierten Akzent-Box
 - TOC- und Bibliographie-Ueberschriften werden passend zur Dokumentsprache lokalisiert (DE/EN/FR/ES/IT/PT/NL)

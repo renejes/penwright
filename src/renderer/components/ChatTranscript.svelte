@@ -183,25 +183,6 @@
   }
   .chat-turn.user .chat-body { border: none; padding: 0; }
   .chat-body :global(code) { font-size: 12px; background: #f3f3f3; padding: 1px 4px; }
-  .chat-live {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: #666;
-    font-size: 13px;
-  }
-  .chat-live.failed { color: #b42318; }
-  .chat-spinner {
-    width: 12px;
-    height: 12px;
-    border: 2px solid #ddd;
-    border-top-color: #555;
-    border-radius: 50%;
-    animation: chat-spin 0.8s linear infinite;
-    flex-shrink: 0;
-  }
-  @keyframes chat-spin { to { transform: rotate(360deg); } }
-  .chat-busy { color: #888; font-style: italic; font-size: 13px; }
   .chat-activity {
     border: 1px solid #dddddd;
     padding: 6px 10px;

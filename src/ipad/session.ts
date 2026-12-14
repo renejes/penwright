@@ -639,7 +639,8 @@ export class IpadProject {
   }
 
   async restoreBackup(stamp: string): Promise<{ ok: boolean; restored: number }> {
-    const result = await applyBackup(this.fs, stamp);
+    const live = this.currentRel ? { rel: this.currentRel, content: this.currentContent } : undefined;
+    const result = await applyBackup(this.fs, stamp, live);
     const open = result.files.find((file) => file.rel === this.currentRel);
     if (open) {
       this.currentContent = open.content;

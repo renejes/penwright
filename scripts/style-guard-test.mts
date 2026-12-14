@@ -627,5 +627,50 @@ console.log('\nPreset merge keeps project-owned fields');
   check('an explicit preset value overrides', explicit.bleed === '3mm' && explicit.cropMarks === false);
 }
 
+// ─── 9. Guard audit gaps: non-style.typ design & appended top-level macros ──
+
+console.log('\nGuard hardening: custom top-level macros & non-style.typ designs');
+{
+  const generated = generateStyleTypst(sanitizeProjectStyle(DEFAULT_PROJECT_STYLE));
+  const withAppendedMacro = generated + '\n#let my-callout(body) = block(fill: luma(240), inset: 10pt)[#body]\n';
+  check('generated style.typ with appended #let macro is treated as hand-written', isHandwrittenStyle(withAppendedMacro));
+
+  const withAppendedRule = generated + '\n#show heading: set text(fill: red)\n';
+  check('generated style.typ with appended #show rule is treated as hand-written', isHandwrittenStyle(withAppendedRule));
+
+  const withCustomBlockOnly = generateStyleTypst(sanitizeProjectStyle({
+    ...DEFAULT_PROJECT_STYLE,
+    custom: { preamble: 'show heading.where(level: 1): it => block(above: 2em, it)' },
+  }));
+  check('generated style.typ with penwright:custom content stays Penwright-managed', !isHandwrittenStyle(withCustomBlockOnly));
+
+  // Verify every shipped preset style.typ stays Penwright-managed (zero false positives)
+  const presetsDir = path.join(REPO, 'resources', 'presets');
+  const falsePositives: string[] = [];
+  for (const entry of fs.readdirSync(presetsDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const p = path.join(presetsDir, entry.name, 'style.typ');
+    if (!fs.existsSync(p)) continue;
+    if (isHandwrittenStyle(fs.readFileSync(p, 'utf-8'))) falsePositives.push(entry.name);
+  }
+  check('all 33 shipped preset style.typ files stay Penwright-managed', falsePositives.length === 0, falsePositives.join(', '));
+
+  // Hand-written design imported under a different filename (`design.typ`)
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pw-guard-design-'));
+  fs.writeFileSync(path.join(dir, 'design.typ'), '#let apply-design(body) = {\n  set page(paper: "a4")\n  set text(font: "Inter", size: 11pt)\n  body\n}\n');
+  fs.writeFileSync(path.join(dir, 'main.typ'), '#import "design.typ": *\n#show: apply-design\n\n= Hallo\n');
+  check('isDesignAdopted refuses project importing hand-written design.typ', !isDesignAdopted(dir, path.join(dir, 'main.typ')));
+  const plan = planStyleWrites({ projectDir: dir, currentFile: path.join(dir, 'main.typ'), style: DEFAULT_PROJECT_STYLE });
+  check('planStyleWrites refuses and names design.typ', !plan.ok && plan.reason === 'handwritten-style' && plan.styleTypPath.endsWith('design.typ'), JSON.stringify(plan));
+  fs.rmSync(dir, { recursive: true, force: true });
+
+  // Managed project that ALSO imports a helper macro file remains adopted
+  const managed = makeProject('generated');
+  fs.writeFileSync(path.join(managed, 'macros.typ'), '#let note(body) = block(inset: 8pt)[#body]\n');
+  fs.writeFileSync(path.join(managed, 'main.typ'), '#import "style.typ": *\n#import "macros.typ": *\n#show: apply-style\n\n= Hi\n');
+  check('managed project importing helper macros.typ remains adopted', isDesignAdopted(managed, path.join(managed, 'main.typ')));
+  fs.rmSync(managed, { recursive: true, force: true });
+}
+
 console.log(failures === 0 ? '\nAll checks passed.\n' : `\n${failures} check(s) FAILED.\n`);
 process.exit(failures === 0 ? 0 : 1);

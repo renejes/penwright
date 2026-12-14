@@ -258,10 +258,20 @@ async function backupFilesIn(fs: ProjectFs, root: string): Promise<Array<{ rel: 
 export async function applyBackup(
   fs: ProjectFs,
   stamp: string,
+  live?: { rel: string; content: string },
+  maxCount = DEFAULT_BACKUP_CONFIG.maxCount,
 ): Promise<{ ok: boolean; restored: number; files: Array<{ rel: string; content: string }> }> {
   if (!/^[\w-]+$/.test(stamp)) return { ok: false, restored: 0, files: [] };
   const files = await backupFiles(fs, stamp);
   if (files.length === 0) return { ok: false, restored: 0, files: [] };
+
+  // Snapshot the current state before restoring so the restore itself can be undone.
+  try {
+    await createBackup(fs, live ?? null, Math.max(2, maxCount));
+  } catch {
+    /* proceed with explicit restore even if safety snapshot fails */
+  }
+
   let restored = 0;
   const written: Array<{ rel: string; content: string }> = [];
   for (const file of files) {

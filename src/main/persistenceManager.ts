@@ -377,7 +377,12 @@ export async function saveProjectBackup(
   }
   if (files.length === 0) return null;
 
-  const timestamp = formatTimestamp(new Date());
+  const baseStamp = formatTimestamp(new Date());
+  let timestamp = baseStamp;
+  let suffix = 2;
+  while (fs.existsSync(path.join(backupsDir(projectDir), timestamp))) {
+    timestamp = `${baseStamp}-${suffix++}`;
+  }
   const snapshotDir = path.join(backupsDir(projectDir), timestamp);
   await fs.promises.mkdir(snapshotDir, { recursive: true });
 

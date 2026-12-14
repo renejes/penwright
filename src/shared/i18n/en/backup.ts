@@ -23,7 +23,7 @@ export const backup = {
   loadButton: 'Load',
   applyConfirm: (date: string) =>
     `The current state will be replaced with the backup from ${date}.\n\n` +
-    `Tip: Save the current state as your own version first if you don’t want to lose anything.\n\nContinue?`,
+    `Your current state is automatically saved as a safety backup first.\n\nContinue?`,
   applyFailed: 'Could not apply backup.',
   applyError: (msg: string) => `Error while applying: ${msg}`,
 };

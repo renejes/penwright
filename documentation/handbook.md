@@ -307,10 +307,9 @@ The sidebar has five tabs:
 - The chapter's **Look** is no longer set here — it lives in the **status bar** while you edit the chapter (Chapter Look ▾ + the **✎** editor). See [the Look model](#design--the-look-model).
 
 ### Project
-This tab is where a chapter version is saved. See **[Versions & Auto-Backup](#versions--auto-backup)**. In short:
-- **Save Version** — stores a named copy of the `.typ` file in the active tab under `versions/`
-- Each version has a **⋮** menu: Read, Edit, Make main, Rename, Delete
-- **History & Restore** — auto-backups and AI edits. Chapter versions stay in the list above this button
+This tab unifies **manual chapter versions**, **auto-backups**, and **AI undo** in one place via a two-tab switcher (**Versions | Auto & AI**). See **[Versions & Auto-Backup](#versions--auto-backup)**. In short:
+- **Versions** — save a named copy of the `.typ` file in the active tab under `versions/`; each version has a **⋮** menu (Read, Edit, Make main, Rename, Delete)
+- **Auto & AI** — undo recent AI edits across the whole project in one click and restore automatic multi-file backups (restoring automatically saves a safety backup of your current state first)
 
 ### Comments
 - Lists every comment for the **current file** or **the whole project** (toggle at the top of the panel)
@@ -415,7 +414,7 @@ That's why `@` autocomplete is reserved for citations only (citekeys are bare sl
 
 ## Comments & Notes
 
-Comments are **yellow annotations** that are visible only inside the Penwright editor and **never** compile into the PDF/DOCX output. Useful for self-notes ("add a citation here") or supervisor feedback.
+Comments are **yellow annotations** visible inside the Penwright editor. They **never** compile into the PDF output, and **unresolved comments** are automatically exported as native **Word margin comments** in DOCX so supervisor feedback travels cleanly between Penwright and Word.
 
 **Storage:** every comment is its own **Markdown file** in the visible `comments/` folder at the project root. YAML frontmatter holds the anchor text, target file, author, date, and status. The body is plain Markdown — lists, links, code snippets, anything.
 
@@ -552,11 +551,12 @@ A **spread image** ("double-truck" — one photo running across two facing pages
 The DOCX is produced with real Word styles and now covers the rich academic constructs, not just prose:
 - **Multi-chapter aware:** all `#include`d chapters are merged into the output (the old "current file only" behaviour is gone)
 - Headings, bibliography, code blocks and quotes use named Word styles — restyle the whole document from the Word styles panel
-- Page size, margins, font, font size and line spacing are inherited from your Typst `#set` / Design settings (e.g. A4 + Libertinus 11pt); a centered **page-number footer** is written when the design enables page numbering
+- Page size, margins, font, font size and line spacing are inherited from your Typst `#set` / Design settings (e.g. A4 + Libertinus 11pt); **running headers and footers** from `style.layout.pageHeader` / `pageFooter` export as real Word headers/footers (with live `STYLEREF` fields for `{chapter}`/`{section}`, right-aligned `#h(1fr)` tab stops, and page numbers)
 - **Live heading numbering:** if your Typst file has `#set heading(numbering: "1.1")`, the headings get Word multilevel numbering. When your supervisor reorders chapters in Word, the numbers update automatically.
-- **Figures** become an embedded image plus a "Figure N" caption; a `#figure(table(…))` becomes a real Word table with a "Table N" caption
+- **Figures & tables:** figures become embedded images with a "Figure N" caption; `#figure(table(…))` and `#table(…)` become real Word tables with proportional column widths (`columns: (1fr, 3fr)`, `%`, `cm`), palette colors/padding from `style.json`, and a "Table N" caption
 - **Equations** (`$ … $` display math) are rendered to crisp images via the bundled Typst, keeping their equation number; **SVG figures** are rasterised the same way
-- **Cross-references** (`@fig:…` / `@tbl:…` / `@eq:…`) resolve to "Figure 1" / "Table 2" / "(3)"
+- **Clickable cross-references:** `@sec:…` / `@fig:…` / `@tbl:…` / `@eq:…` resolve to "Section 1.2" / "Figure 1" / "Table 2" / "(3)" as live internal Word hyperlinks jumping straight to their bookmarked targets
+- **Native Word margin comments:** unresolved comments from `comments/` are embedded as native Word comments attached to their anchor text (resolved comments stay out)
 - **Footnotes** become real Word footnotes (with their inline markup); nested and consecutive numbered lists keep correct numbering
 - Citations render as `(Author Year)`, or as `[n]` when the bibliography style is numeric (IEEE, Vancouver, …); `#info` / `#tip` / `#warning` / … callouts become a shaded accent box
 - TOC and bibliography headings are localized to the document language (DE/EN/FR/ES/IT/PT/NL)

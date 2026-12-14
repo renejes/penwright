@@ -1422,6 +1422,11 @@ console.log('\n── Test L: adversarial-review fixes (escaped brackets + neste
       ['#emph containing escaped slash', '= Kapitel 1\n\n== Abschnitt 1.1\n\nSiehe #emph[a \\// b].\n\nZweiter Absatz.\n\n== Abschnitt 1.2\n\nDritter Absatz.'],
       ['#footnote containing inline raw [ and //', '= Kapitel 1\n\n== Abschnitt 1.1\n\nSiehe #footnote[Nutze `[` und `//` hier].\n\nZweiter Absatz.\n\n== Abschnitt 1.2\n\nDritter Absatz.'],
       ['prose containing inline raw $', '= Kapitel 1\n\n== Abschnitt 1.1\n\nEin `$`-Zeichen im Text.\n\nZweiter Absatz.\n\n== Abschnitt 1.2\n\nDritter Absatz.'],
+      ['#footnote containing half-open math interval $x in [0, 1)$', '= Kapitel 1\n\n== Abschnitt 1.1\n\nIntervall#footnote[Für $x in [0, 1)$ gilt dies.].\n\nZweiter Absatz.\n\n== Abschnitt 1.2\n\nDritter Absatz.'],
+      ['single-line triple-backtick raw block', '= Kapitel 1\n\n== Abschnitt 1.1\n\n```typst #foo```\n\nZweiter Absatz.\n\n== Abschnitt 1.2\n\nDritter Absatz.'],
+      ['nested block comment with bracket inside #emph', '= Kapitel 1\n\n== Abschnitt 1.1\n\nSiehe #emph[a /* outer /* inner */ [ */ b].\n\nZweiter Absatz.\n\n== Abschnitt 1.2\n\nDritter Absatz.'],
+      ['multi-line string with paren in #let', '= Kapitel 1\n\n== Abschnitt 1.1\n\n#let s = "Zeile 1 (\nZeile 2)"\n\nZweiter Absatz.\n\n== Abschnitt 1.2\n\nDritter Absatz.'],
+      ['inline code containing // in prose', '= Kapitel 1\n\n== Abschnitt 1.1\n\nNutze `//` für Kommentare.\n\nZweiter Absatz.\n\n== Abschnitt 1.2\n\nDritter Absatz.'],
     ];
     for (const [label, src] of urlCases) {
       const s1 = serializeTypst(deserializeTypst(src) as any);

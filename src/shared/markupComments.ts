@@ -26,6 +26,27 @@ export function splitMarkupComments(src: string): MarkupPiece[] | null {
       i += 2;
       continue;
     }
+    if (src[i] === '`') {
+      let ticks = 1;
+      while (src[i + ticks] === '`') ticks++;
+      let j = i + ticks;
+      let closed = -1;
+      while (j < src.length) {
+        if (src[j] === '`') {
+          let run = 1;
+          while (src[j + run] === '`') run++;
+          if (run === ticks) { closed = j + run; break; }
+          j += run;
+        } else {
+          j++;
+        }
+      }
+      if (closed !== -1) {
+        buf += src.slice(i, closed);
+        i = closed;
+        continue;
+      }
+    }
     if (src.startsWith('https://', i) || src.startsWith('http://', i)) {
       const m = /^https?:\/\/\S*/.exec(src.slice(i));
       const url = m ? m[0] : src.slice(i, i + (src.startsWith('https://', i) ? 8 : 7));
@@ -43,11 +64,18 @@ export function splitMarkupComments(src: string): MarkupPiece[] | null {
       continue;
     }
     if (src.startsWith('/*', i)) {
-      const close = src.indexOf('*/', i + 2);
-      if (close === -1) return null;
+      // Typst block comments nest: track depth instead of stopping at the first `*/`.
+      let depth = 1;
+      let j = i + 2;
+      while (j < src.length && depth > 0) {
+        if (src[j] === '/' && src[j + 1] === '*') { depth++; j += 2; }
+        else if (src[j] === '*' && src[j + 1] === '/') { depth--; j += 2; }
+        else { j++; }
+      }
+      if (depth !== 0) return null;
       flush();
-      out.push({ kind: 'comment', form: 'block', body: src.slice(i + 2, close) });
-      i = close + 2;
+      out.push({ kind: 'comment', form: 'block', body: src.slice(i + 2, j - 2) });
+      i = j;
       continue;
     }
     buf += src[i];

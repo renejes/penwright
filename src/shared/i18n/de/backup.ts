@@ -23,7 +23,7 @@ export const backup: BackupMessages = {
   loadButton: 'Laden',
   applyConfirm: (date: string) =>
     `Aktueller Stand wird durch das Backup vom ${date} ersetzt.\n\n` +
-    `Tipp: Speichere vorher den aktuellen Stand als eigene Version, falls du nichts verlieren willst.\n\nFortfahren?`,
+    `Dein aktueller Stand wird vorher automatisch als Sicherheits-Backup gesichert.\n\nFortfahren?`,
   applyFailed: 'Backup konnte nicht angewendet werden.',
   applyError: (msg: string) => `Fehler beim Anwenden: ${msg}`,
 };

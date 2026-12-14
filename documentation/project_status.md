@@ -1,6 +1,6 @@
 # Penwright — aktueller Stand
 
-> **Stand:** 2026-12-10 · App **0.21.8** · `MCP_SETUP_VERSION` **0.45.0** · Typst **0.15.1** · MCP **65 Tools** · SDK `@modelcontextprotocol/server` **2.0.0** · `@cursor/sdk` **1.5.2** (In-App-Agent, nur Mac)
+> **Stand:** 2026-12-14 · App **0.21.8** · `MCP_SETUP_VERSION` **0.45.0** · Typst **0.15.1** · MCP **65 Tools** · SDK `@modelcontextprotocol/server` **2.0.0** · `@cursor/sdk` **1.5.2** (In-App-Agent, nur Mac)
 >
 > Diese Datei ist der **aktuelle** Stand, kein Changelog. Session-Verlauf: [handover.md](handover.md), [done/](done/). Offene Arbeit: [next-steps.md](next-steps.md). Architektur für Agents: [CLAUDE.md](../CLAUDE.md).
 
@@ -56,7 +56,7 @@ Derselbe Planer (`src/shared/chapterVersions.ts`) läuft auf dem Mac und auf dem
 | **Auto-Backups** | Zeitkopien der `.typ`- und `.bib`-Dateien, inklusive des offenen Kapitels | `penwright/backups/` |
 | **KI-Änderungen** | Der Text einer Datei, bevor ein Agent sie überschrieben hat, auch wenn sie nicht offen war | `penwright/ai-snapshots/` |
 
-**Verlauf & Wiederherstellen** im Projekt-Reiter listet Backups und KI-Änderungen. Ein Backup stellt das Projekt auf diesen Zeitpunkt zurück. **Letzte rückgängig** holt eine Datei zurück. Die Kapitelversionen liegen in der Liste darüber, nicht in diesem Fenster.
+**Einheitlicher Verlauf** im Projekt-Reiter bündelt alle drei Netze an einem Ort mit einfachem Umschalter (**Fassungen** | **Auto & KI**): Kapitelversionen direkt anlegen/verwalten, KI-Änderungen mit einem Klick zurückholen und Auto-Backups wiederherstellen. Vor jedem Backup-Restore legt Penwright (auf Mac **und** iPad) automatisch ein Sicherheits-Backup des aktuellen Stands an, sodass auch ein Restore jederzeit rückgängig machbar ist.
 
 Beide Netze gelten auf dem iPad für dieselben Ordner. Das Intervall und die Anzahl der Backups stellt man dort ein. Das iPad schreibt keine Agenten-Änderungen; es kann eine Kopie zurückholen, die der Mac-Agent schon in den Ordner gelegt hat.
 
@@ -89,9 +89,9 @@ Der In-App-Chat auf dem Mac rechnet über das **Cursor-Abo** der nutzenden Perso
 
 **Schreiben.** WYSIWYG (TipTap/ProseMirror) mit Typst-Knoten: Überschriften mit echter `h1`–`h6`-Hierarchie, Mathe, Bilder, Tabellen inklusive `#figure(table(...), caption: [...]) <label>` mit bearbeitbarer Tabellenunterschrift & Label, Live-`#outline()`-Inhaltsverzeichnis-Karte, ruhige Zitate im Fließtext (`@key` + `#cite`-Formen `prose`/`year`/`author` aus `.bib` formatiert), ruhige Querverweise, hochgestellte Fußnoten (`¹`) mit Tooltip & Klick-Popup, Inline-Kommentare (`//`, `/* */`), Termlisten (`/ Begriff: Definition`), Magazin-Bausteine, projekt-eigene `#let`-Makros als Karten mit Formular sowie optisch beruhigte Rohblöcke für echte Typst-Konstrukte. Live-PDF (pdf.js), Einzelseite oder Doppelseite. Kommentare, Projekt-Suche, Outline mit Drag-to-Reorder. UI Englisch/Deutsch.
 
-**Design.** Themes, Paletten, Layouts, gebündelte OFL-Fonts, parametrische Design-Elemente, Kapitel-Looks. Jede Design-Änderung wird vor dem Behalten kompiliert und bei Fehler zurückgerollt (`shared/safeApply.ts`, App und MCP).
+**Design.** Themes, Paletten, Layouts, gebündelte OFL-Fonts, parametrische Design-Elemente, Kapitel-Looks. Jede Design-Änderung wird vor dem Behalten kompiliert und bei Fehler zurückgerollt (`shared/safeApply.ts`, App und MCP). Der Style-Guard (`shared/styleWrite.ts`) schützt sowohl handgeschriebene `style.typ`-Dateien als auch eigene Design-Module unter anderem Namen (`design.typ`, `template.typ`, …) sowie außerhalb von `penwright:custom` angehängte Top-Level-Makros vor versehentlichem Überschreiben.
 
-**Export.** PDF (wie die Vorschau), Druck-PDF (Beschnitt, Schnittmarken, Bund), DOCX, HTML (eine Seite oder Magazin-Mini-Site). Markdown-Import. Zitierstil **DGPs** (`deutsche-gesellschaft-für-psychologie`) steht in den Dokumenteinstellungen. Die Projektvorlage **Hausarbeit** setzt das SRH-Deckblatt, Arial, die Ränder 2,5/2/4/2 cm und diesen Stil. Ohne `style.json` liest der DOCX-Export Schrift, Ränder und Zeilenabstand aus den `#set`-Regeln. Das Deckblatt bleibt ohne Seitenzahl, der Text beginnt bei 1. DGPs-Kurzzitate (mit Seite) und das Literaturverzeichnis folgen dem PDF. Das Inhaltsverzeichnis ist ein Word-Feld mit bereits eingetragenen Zeilen, weil Word Online ein leeres Feld nicht berechnet.
+**Export.** PDF (wie die Vorschau), Druck-PDF (Beschnitt, Schnittmarken, Bund), DOCX, HTML (eine Seite oder Magazin-Mini-Site). Markdown-Import. Zitierstil **DGPs** (`deutsche-gesellschaft-für-psychologie`) steht in den Dokumenteinstellungen. Die Projektvorlage **Hausarbeit** setzt das SRH-Deckblatt, Arial, die Ränder 2,5/2/4/2 cm und diesen Stil. Ohne `style.json` liest der DOCX-Export Schrift, Ränder und Zeilenabstand aus den `#set`-Regeln. Das Deckblatt bleibt ohne Seitenzahl, der Text beginnt bei 1. Der DOCX-Export übernimmt jetzt außerdem echte Word-**Kopf- und Fußzeilen** (`pageHeader`/`pageFooter` inkl. lebendiger `STYLEREF`-Felder für `{chapter}`/`{section}` und `#h(1fr)`-Rechts-Tab), **native Word-Randkommentare** für offene Projekt-Kommentare aus `comments/` (App und MCP), **klickbare interne Querverweise** (`Bookmark` + `InternalHyperlink` für Überschriften, Tabellen, Abbildungen, Gleichungen) sowie **proportionale Tabellen-Spaltenbreiten** (`columns: (1fr, 3fr)` etc.) samt Tabellen-Farbpalette aus `style.json`. DGPs-Kurzzitate (mit Seite) und das Literaturverzeichnis folgen dem PDF. Das Inhaltsverzeichnis ist ein Word-Feld mit bereits eingetragenen Zeilen, weil Word Online ein leeres Feld nicht berechnet. Abgesichert durch `scripts/docx-corpus-test.mts` über alle 33 Presets.
 
 **Quellen.** Direkte Anbindung an **apROPos** (`references.bib` mit `file`-Feld + `apropos-dossier.md`, ganz ohne Zotero) oder verknüpfte Better-BibTeX-Datei (`zotero.bib`), die der Mac beobachtet, solange die App läuft. `@` fragt nach der Seite (`@key[S. 12]`). PDF öffnen folgt dem `file`-Feld in jeder Projekt-`.bib` (`references.bib` / `zotero.bib`), dann dem optionalen Anhangordner, dann der lokalen Zotero-Schnittstelle, dann `sources/`. Auf dem iPad entfällt die lokale Schnittstelle; es zählt der Dateiname in dem einmal gewählten Ordner. `penwright_search_sources` durchsucht alle Paper der Projekt-`.bib`-Dateien, auch ohne Zitat im Text; `penwright_read_source` liest die Fundstelle. Der Textindex liegt unter `.penwright/source-index/`.
 
@@ -130,7 +130,7 @@ Geladen werden die Projektregeln (`settingSources: ['project']`), nicht `~/.curs
 
 `npm test` ist das Gate vor jedem Commit und in `package:{mac,win,linux}` (~2 min):
 
-`check:mcp` → `typecheck` → Unit (Round-Trip, iPad-Host, Makros, HTML/DOCX, Easy-Writing-Import, Chat-Allowlist, Zotero-PDF, …) → DOM-Popups → Korpus-Round-Trip → Pixel-Gate → MCP-E2E.
+`check:mcp` → `typecheck` (0 Fehler, 0 Warnungen) → Unit (Round-Trip inkl. URL-/Raw-/Math-/Kommentar-Härtung, iPad-Host inkl. Pre-Restore-Safety-Backup, Makros, HTML, DOCX-Magazin + DOCX-33-Preset-Korpus, Easy-Writing-Import, Chat-Allowlist, Zotero-PDF, …) → DOM-Popups → Korpus-Round-Trip → Pixel-Gate → MCP-E2E (inkl. Style-Guard).
 
 Die Round-Trip-Baseline ist leer. Das Pixel-Gate hasht **Pixel**, nicht PNG-Bytes, und ignoriert System-Fonts. Korpus zeigt auf echte Projekte außerhalb des Repos (`penwright.corpus.json`, git-ignoriert).
 

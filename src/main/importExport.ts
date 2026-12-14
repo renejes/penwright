@@ -28,6 +28,7 @@ import { generateStyleTypst } from '../shared/styleParser';
 import { buildPrintGeometryOverlay, injectAfterPrologue } from './printOverlay';
 import { sanitizeProjectStyle, DEFAULT_PROJECT_STYLE } from '../shared/styleTypes';
 import { appState } from './appState';
+import { listComments } from './commentManager';
 import { findBibFiles } from '../shared/bibDiscovery';
 import { planPrintExport, TEMP_EXPORT_BASENAME, TEMP_STYLE_PRINT_BASENAME } from '../shared/printExportPlan';
 import { isDesignAdopted } from '../shared/styleWrite';
@@ -471,8 +472,12 @@ export async function runFilteredExport(config: ExportConfig): Promise<string | 
       // not in the merged Typst content. Pull them up here so the
       // serializer's resolveConfig can blend both sources.
       const style = appState.projectDir ? getProjectStyle(appState.projectDir) : null;
+      const comments = appState.projectDir
+        ? listComments(appState.projectDir).filter((c) => !c.resolved)
+        : [];
       const buffer = await serializeDocx(doc, rootDir, mergedContent, style, {
         renderTypstSnippet: createTypstSnippetRenderer(rootDir),
+        comments,
       });
       fs.writeFileSync(result.filePath, buffer);
     }

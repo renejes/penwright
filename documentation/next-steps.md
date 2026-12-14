@@ -40,21 +40,19 @@ Nicht-technisch, aber blockierend. Dort gepflegt, hier nur verlinkt, damit es ni
 - [ ] **Packaged Spike** für `@cursor/sdk` Native-Binaries unter Notarisierung ([01-cursor-sdk-integration-plan.md](01-cursor-sdk-integration-plan.md) Phase 3).
 - [ ] Die im Handover §5 gelisteten **ungeprüften Ecken**: Document-Settings, Kapitel hinzufügen, Bild-Drag-and-Drop, Verlaufs-Hub, Attached Lists.
 
-### 4. Schutzarbeit, die noch offen ist
+### 4. Schutzarbeit (erledigt am 2026-12-14)
 
-Aus dem Guard-Audit der Session 48 (25 Lücken, drei Wurzeln geschlossen — Details in [handover.md](handover.md) §5). Trifft Projekte ohne Git und ohne Backups, also die vier echten Marketing-Dokumente:
+Aus dem Guard-Audit der Session 48 — alle drei Lücken sind jetzt geschlossen und in `style-guard-test.mts` / `ipad-host-test.mts` abgesichert:
 
-- [ ] **Der Guard erkennt einen Dateinamen, keine Handschrift.** Ein handgeschriebenes Design in `design.typ` statt `style.typ` gilt als adoptiert — gemessen: `update_style` schiebt `#import` + `#show: apply-style` über die Regel des Autors, es kompiliert, safe-apply committet, Seite 1 sieht anders aus.
-- [ ] **Der Marker gilt nur für Zeile 1.** Eine erzeugte `style.typ`, der jemand Makros angehängt hat, wird kommentarlos regeneriert.
-- [ ] **`project:applyBackup`** schreibt beim Wiederherstellen ohne Undo-Eintrag für den aktuellen Stand.
+- [x] **Nicht-`style.typ`-Designs schützen:** `findImportedHandwrittenDesign` in `src/shared/styleWrite.ts` erkennt handgeschriebene Design-Module unter anderem Namen (`#import "design.typ": *` etc.) und verweigert `planStyleWrites` / `isDesignAdopted`.
+- [x] **Angehängte Top-Level-Makros schützen:** `isHandwrittenStyle` prüft zusätzlich zur Zeile-1-Markierung auf fremde Top-Level-`#let`/`#show`/`#set`/`#import`-Regeln außerhalb von `penwright:custom` (alle 33 Presets bleiben ohne False Positives verwaltbar).
+- [x] **`project:applyBackup` mit Sicherheits-Snapshot:** Mac (`ipcHandlers.ts`) und iPad (`recovery.ts`) sichern vor jedem Restore automatisch den aktuellen Stand (inkl. ungespeicherter Editor-Änderungen).
 
-### 5. DOCX-Export genauer machen
+### 5. DOCX-Export (weitgehend erledigt am 2026-12-14)
 
-Unverändert offen, und weiterhin am besten mit einer Bestandsaufnahme statt mit Raten zu beginnen:
-
-- [ ] Eine reale Thesis und ein Magazin nach DOCX exportieren, in Word **und** LibreOffice öffnen, aufschreiben was fehlt. `docx-magazine-test` deckt 19 Fälle ab — wenig gegen das, was ein Dokument kann.
-- [ ] Kandidaten: Kopf-/Fußzeilen und Abschnittswechsel · Spaltenlayout (`#columns` wird flachgelegt) · Bildplatzierung und Textumfluss · Tabellenbreiten · Farb-/Font-Treue gegen die Tokens · Querverweise als klickbare Word-Felder.
-- [ ] **Ein Korpus-Test wie beim Round-Trip.** Was für Typst funktioniert hat, funktioniert hier genauso.
+- [x] **Kopf-/Fußzeilen** (`pageHeader`/`pageFooter` inkl. `STYLEREF` und `#h(1fr)`-Tab), **native Word-Kommentare** aus `comments/`, **klickbare interne Querverweise** (`Bookmark` + `InternalHyperlink`), **Tabellenbreiten** (`columns: (...)` → DXA) und **Farb-/Padding-Treue** gegen `style.json`.
+- [x] **DOCX-Korpus-Test (`scripts/docx-corpus-test.mts`)** über alle 33 mitgelieferten Presets in `npm run test:unit`.
+- [ ] Optional noch offen: manuelle Sichtprüfung komplexer Spaltenlayouts (`#columns`) und Bild-Textumfluss in Word Desktop & LibreOffice.
 
 ---
 
@@ -71,6 +69,8 @@ Unverändert offen, und weiterhin am besten mit einer Bestandsaufnahme statt mit
 - [x] **Print-Export** (Beschnitt, Schnittmarken, Bundzuwachs, dpi-Preflight) + 2-up-Vorschau + `spread-image`. [print-export-plan.md](done/print-export-plan.md).
 - [x] **Erste DOM-Testsuite** (`scripts/popup-dom-test.mts`, Gate-Glied `test:dom`) — schließt die Schicht, in der die schwerste Regression der Session 48 saß.
 - [x] **In-App-Chat** über `@cursor/sdk` (2026-08-21): Host im Main-Prozess, ChatPanel, Cursor-Login, Allowlist, projektlokale Tabs/History. [01-cursor-sdk-integration-plan.md](01-cursor-sdk-integration-plan.md). Packaged Spike bleibt offen (Punkt 3).
+- [x] **Einheitlicher Verlauf & Cleanup (2026-12-14):** Kapitelversionen, Auto-Backups und KI-Snapshots in **einer** Oberfläche im Projekt-Reiter (**Fassungen** | **Auto & KI**) gebündelt; `HistoryDialog.svelte` sowie ungenutzte Komponenten (`VersionDetail.svelte`, `MacOnlyNote.svelte`) und 4 tote CSS-Selektoren entfernt (`svelte-check`: 0 Fehler, 0 Warnungen).
+- [x] **Parser-Härtung (2026-12-14):** `splitIntoBlocks` / `scanLine` in `deserializer.ts` und `markupComments.ts` schützen jetzt gegen URLs (`http://`/`https://`) in `[...]`, halboffene Mathe-Intervalle (`$x in [0, 1)$`), einzeilige ```` ```...``` ````-Raw-Spans, verschachtelte `/* /* */ */`-Kommentare, mehrzeilige Strings und Inline-Code mit `//`.
 
 **Was bewusst asymmetrisch bleibt** (App ↔ KI) steht in [CLAUDE.md](../CLAUDE.md) → „App ↔ MCP parity" und ist **keine** offene Arbeit: engere Export-Sandbox der KI · einseitiger Zustandskanal · echte Fremd-Locks bleiben harte Ablehnung · kein Compile-Verify vor gewöhnlichen Textänderungen · zwei Undo-Systeme · Web-Export ohne MCP-Tool.
 

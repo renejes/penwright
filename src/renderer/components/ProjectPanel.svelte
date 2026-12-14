@@ -4,7 +4,6 @@
   import { isIpadHost } from '@shared/hostKind';
   import { sourceOfVersion, type VersionGroup } from '@shared/chapterVersions';
   import { closeTabByPath, openTab, retargetTab, tabState, uiState } from '../appState.svelte';
-  import HistoryDialog from './HistoryDialog.svelte';
 
   interface ProjectInfo {
     projectDir: string | null;
@@ -18,14 +17,28 @@
     error?: string;
   }
 
+  interface BackupSnapshot { timestamp: string; timestampMs: number; fileCount: number; totalBytes: number; }
+  interface AiSnap { timestamp: number; filePath: string; bytes: number; }
+  interface BackupConfig { intervalSec: number; maxCount: number; maxAiSnapshots: number; }
+
   let projectInfo: ProjectInfo = $state({ projectDir: null, currentFilePath: null, projectName: null });
+  let activeView = $state<'versions' | 'autoAi'>('versions');
   let groups: VersionGroup[] = $state([]);
   let versionName = $state('');
   let nameTouched = $state(false);
   let saving = $state(false);
   let loading = $state(true);
-  let showHistory = $state(false);
   let openGroups: Record<string, boolean> = $state({});
+
+  // Unified Auto & AI history state
+  let backups = $state<BackupSnapshot[]>([]);
+  let aiSnaps = $state<AiSnap[]>([]);
+  let config = $state<BackupConfig>({ intervalSec: 30, maxCount: 30, maxAiSnapshots: 20 });
+  let showBackupSettings = $state(false);
+  let applyingBackup = $state(false);
+  let undoingAi = $state(false);
+  let historyNotice = $state('');
+  let now = $state(Date.now());
 
   const api = (window as unknown as { electronAPI: {
     invoke(channel: string, ...args: unknown[]): Promise<unknown>;
@@ -33,6 +46,7 @@
   } }).electronAPI;
 
   let unsubscribe: (() => void) | null = null;
+  let tick: ReturnType<typeof setInterval> | null = null;
   let filledFor = '';
 
   function openTypRel(): string | null {
@@ -71,20 +85,24 @@
 
   onMount(async () => {
     await refreshAll();
+    tick = setInterval(() => { now = Date.now(); }, 15_000);
     unsubscribe = api.on('penwright', (data: unknown) => {
       const msg = data as { type: string };
       if (msg.type === 'filetreeChanged' || msg.type === 'currentFile' || msg.type === 'projectOpened') {
         void refreshAll();
+      } else if (msg.type === 'backupCreated') {
+        void refreshBackups();
       }
     });
   });
 
   onDestroy(() => {
     unsubscribe?.();
+    if (tick) clearInterval(tick);
   });
 
   async function refreshAll() {
-    await Promise.all([refreshInfo(), refreshVersions()]);
+    await Promise.all([refreshInfo(), refreshVersions(), refreshBackups(), refreshAi(), loadConfig()]);
     loading = false;
     const chapter = chapterRel();
     if (chapter && chapter !== filledFor) {
@@ -111,12 +129,33 @@
     }
   }
 
-  type VersionDialog =
+  async function refreshBackups() {
+    try { backups = await api.invoke('project:listBackups') as BackupSnapshot[]; }
+    catch { backups = []; }
+  }
+
+  async function refreshAi() {
+    try { aiSnaps = await api.invoke('ai:list') as AiSnap[]; }
+    catch { aiSnaps = []; }
+  }
+
+  async function loadConfig() {
+    try { config = await api.invoke('project:getBackupConfig') as BackupConfig; }
+    catch { /* keep defaults */ }
+  }
+
+  async function saveConfig() {
+    try { config = await api.invoke('project:setBackupConfig', $state.snapshot(config)) as BackupConfig; }
+    catch { /* ignore */ }
+  }
+
+  type PanelDialog =
     | { kind: 'rename'; path: string; name: string; draft: string }
     | { kind: 'delete'; path: string; name: string; groupSource: string }
-    | { kind: 'swap'; path: string };
+    | { kind: 'swap'; path: string }
+    | { kind: 'restoreBackup'; snap: BackupSnapshot };
 
-  let dialog = $state<VersionDialog | null>(null);
+  let dialog = $state<PanelDialog | null>(null);
   let actionMenu = $state<{ path: string; name: string; groupSource: string; top: number; left: number } | null>(null);
 
   function openActionMenu(event: MouseEvent, version: { path: string; name: string }, groupSource: string) {
@@ -227,6 +266,63 @@
     }
   }
 
+  async function confirmRestoreBackup(snap: BackupSnapshot) {
+    if (applyingBackup) return;
+    applyingBackup = true;
+    historyNotice = '';
+    try {
+      const r = await api.invoke('project:applyBackup', snap.timestamp) as { ok: boolean };
+      if (r.ok) {
+        dialog = null;
+        await refreshAll();
+      } else {
+        historyNotice = t().backup.applyFailed;
+        dialog = null;
+      }
+    } catch (e) {
+      historyNotice = t().backup.applyError(e instanceof Error ? e.message : String(e));
+      dialog = null;
+    } finally {
+      applyingBackup = false;
+    }
+  }
+
+  async function undoLastAi() {
+    if (undoingAi) return;
+    undoingAi = true;
+    historyNotice = '';
+    try {
+      const result = await api.invoke('ai:undoLast') as { undone?: boolean };
+      if (result?.undone === false) historyNotice = t().history.aiUndoFailed;
+      await refreshAi();
+    } catch {
+      historyNotice = t().history.aiUndoFailed;
+    } finally {
+      undoingAi = false;
+    }
+  }
+
+  async function openBackupFolder() {
+    await api.invoke('project:openBackupFolder');
+  }
+
+  function relativeTime(ms: number): string {
+    const diff = now - ms;
+    if (diff < 0) return t().project.justNow;
+    if (diff < 60_000) return t().project.secondsAgo(Math.floor(diff / 1000));
+    if (diff < 3_600_000) return t().project.minutesAgo(Math.floor(diff / 60_000));
+    if (diff < 86_400_000) return t().project.hoursAgo(Math.floor(diff / 3_600_000));
+    return new Date(ms).toLocaleDateString();
+  }
+
+  function formatDate(ms: number): string { return new Date(ms).toLocaleString(); }
+  function fileLabel(p: string): string { return p.split(/[\\/]/).pop() ?? p; }
+  function formatSize(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
   function toggleGroup(source: string) {
     const chapter = chapterRel();
     const currently = openGroups[source] ?? source === chapter;
@@ -238,9 +334,23 @@
     return source === chapterRel();
   }
 
+  const intervalChoices = $derived([
+    { value: 10, label: t().backup.intervalEvery10Sec },
+    { value: 30, label: t().backup.intervalEvery30Sec },
+    { value: 60, label: t().backup.intervalEveryMinute },
+    { value: 300, label: t().backup.intervalEvery5Min },
+  ]);
+  const maxCountChoices = $derived([
+    { value: 10, label: t().backup.maxCountOption(10) },
+    { value: 30, label: t().backup.maxCountOption(30) },
+    { value: 100, label: t().backup.maxCountOption(100) },
+    { value: 1000, label: t().backup.maxCountUnlimited },
+  ]);
+
   const chapter = $derived(chapterRel());
   const openFile = $derived(openTypRel());
   const canSave = $derived(!!chapter && versionName.trim().length > 0 && !saving && !loading);
+  const totalVersions = $derived(groups.reduce((sum, g) => sum + g.versions.length, 0));
 </script>
 
 <div class="project-panel">
@@ -265,64 +375,187 @@
       <p class="muted">{t().project.emptyStateHint}</p>
     </div>
   {:else}
-    <div class="save-card">
-      {#if chapter}
-        <p class="hint">{t().project.versionOf(openFile ?? chapter)}</p>
-      {:else}
-        <p class="hint">{t().project.noOpenChapter}</p>
-      {/if}
-      <input
-        class="save-input"
-        type="text"
-        bind:value={versionName}
-        placeholder={t().project.saveInputPlaceholder}
-        oninput={() => { nameTouched = true; }}
-        onkeydown={(e) => { if (e.key === 'Enter' && canSave) void createVersion(); }}
-      />
-      <button class="save-btn" onclick={() => void createVersion()} disabled={!canSave}>
-        {saving ? t().project.saving : t().project.createVersion}
+    <!-- Unified History Switcher: Manual Chapter Versions vs Auto-Backups & AI Undo -->
+    <div class="view-tabs" role="tablist" aria-label={t().history.title}>
+      <button
+        type="button"
+        role="tab"
+        class="view-tab"
+        class:active={activeView === 'versions'}
+        aria-selected={activeView === 'versions'}
+        onclick={() => { activeView = 'versions'; }}
+      >
+        <span>{t().history.tabVersions}</span>
+        {#if totalVersions > 0}<span class="tab-badge">{totalVersions}</span>{/if}
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="view-tab"
+        class:active={activeView === 'autoAi'}
+        aria-selected={activeView === 'autoAi'}
+        onclick={() => { activeView = 'autoAi'; void Promise.all([refreshBackups(), refreshAi()]); }}
+      >
+        <span>{t().history.tabAutoAi}</span>
+        {#if aiSnaps.length > 0}<span class="tab-badge accent">{aiSnaps.length}</span>{/if}
       </button>
     </div>
 
-    <div class="scroll-area">
-      <div class="section-header">
-        <span class="section-title">{t().project.versionsTitle}</span>
+    {#if activeView === 'versions'}
+      <div class="save-card">
+        {#if chapter}
+          <p class="hint">{t().project.versionOf(openFile ?? chapter)}</p>
+        {:else}
+          <p class="hint">{t().project.noOpenChapter}</p>
+        {/if}
+        <input
+          class="save-input"
+          type="text"
+          bind:value={versionName}
+          placeholder={t().project.saveInputPlaceholder}
+          oninput={() => { nameTouched = true; }}
+          onkeydown={(e) => { if (e.key === 'Enter' && canSave) void createVersion(); }}
+        />
+        <button class="save-btn" onclick={() => void createVersion()} disabled={!canSave}>
+          {saving ? t().project.saving : t().project.createVersion}
+        </button>
       </div>
-      {#if groups.length === 0}
-        <div class="muted-block">{t().project.versionsEmpty}</div>
-      {:else}
-        {#each groups as group (group.source)}
-          <section class="group">
-            <button class="group-head" onclick={() => toggleGroup(group.source)}>
-              <span class="chevron">{groupOpen(group.source) ? '▾' : '▸'}</span>
-              <span class="group-path">{group.source}</span>
-            </button>
-            {#if groupOpen(group.source)}
-              <ul class="file-list">
-                {#each group.versions as version (version.path)}
-                  <li class="version-row">
-                    <div class="version-name" title={version.name}>{version.name}</div>
-                    <button
-                      class="kebab"
-                      type="button"
-                      aria-label={t().project.versionMenu}
-                      aria-expanded={actionMenu?.path === version.path}
-                      onclick={(event) => openActionMenu(event, version, group.source)}
-                    >⋮</button>
-                  </li>
-                {/each}
-              </ul>
-            {/if}
-          </section>
-        {/each}
-      {/if}
-    </div>
 
-    <button class="history-btn" onclick={() => showHistory = true}>
-      <span class="history-icon">↺</span>
-      <span class="history-label">{t().history.openButton}</span>
-      <span class="history-chevron">›</span>
-    </button>
+      <div class="scroll-area">
+        <div class="section-header">
+          <span class="section-title">{t().project.versionsTitle}</span>
+        </div>
+        {#if groups.length === 0}
+          <div class="muted-block">{t().project.versionsEmpty}</div>
+        {:else}
+          {#each groups as group (group.source)}
+            <section class="group">
+              <button class="group-head" onclick={() => toggleGroup(group.source)}>
+                <span class="chevron">{groupOpen(group.source) ? '▾' : '▸'}</span>
+                <span class="group-path">{group.source}</span>
+              </button>
+              {#if groupOpen(group.source)}
+                <ul class="file-list">
+                  {#each group.versions as version (version.path)}
+                    <li class="version-row">
+                      <div class="version-name" title={version.name}>{version.name}</div>
+                      <button
+                        class="kebab"
+                        type="button"
+                        aria-label={t().project.versionMenu}
+                        aria-expanded={actionMenu?.path === version.path}
+                        onclick={(event) => openActionMenu(event, version, group.source)}
+                      >⋮</button>
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+            </section>
+          {/each}
+        {/if}
+      </div>
+    {:else}
+      <div class="scroll-area history-body">
+        {#if historyNotice}
+          <p class="notice" role="status">{historyNotice}</p>
+        {/if}
+
+        <!-- AI snapshots -->
+        <section class="hsec">
+          <div class="hsec-head">
+            <span class="section-title">{t().history.aiTitle}</span>
+            {#if aiSnaps.length > 0}
+              <button class="undo-btn" type="button" onclick={undoLastAi} disabled={undoingAi}>
+                ↩ {t().history.aiUndoLast}
+              </button>
+            {/if}
+          </div>
+          <p class="hsec-desc">{t().history.aiDesc}</p>
+          {#if aiSnaps.length === 0}
+            <div class="hsec-empty">{t().history.aiEmpty}</div>
+          {:else}
+            <ul class="hrows">
+              {#each aiSnaps as s, i (s.timestamp)}
+                <li class="hrow">
+                  <div class="hrow-info">
+                    <div class="hrow-main" class:dim={i > 0}>{fileLabel(s.filePath)}</div>
+                    <div class="hrow-meta">{t().history.aiEntryTitle} · {relativeTime(s.timestamp)}</div>
+                  </div>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </section>
+
+        <!-- Auto-backups -->
+        <section class="hsec">
+          <div class="hsec-head">
+            <span class="section-title">{t().history.backupsTitle}</span>
+            <div class="hsec-actions">
+              {#if !isIpadHost()}
+                <button class="icon-btn" type="button" onclick={openBackupFolder} title={t().common.openInFinder} aria-label={t().common.openInFinder}>
+                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
+                    <path d="M2 4h4l1 1.5h7v7H2V4z" stroke="currentColor" stroke-width="1.2" fill="none"/>
+                  </svg>
+                </button>
+              {/if}
+              <button class="icon-btn" type="button" onclick={() => { showBackupSettings = !showBackupSettings; }} title={t().backup.settingsButton} aria-label={t().backup.settingsAria}>
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
+                  <circle cx="8" cy="8" r="2.5" stroke="currentColor" stroke-width="1.3"/>
+                  <path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.5 1.5M11.5 11.5L13 13M3 13l1.5-1.5M11.5 4.5L13 3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <p class="hsec-desc">{t().history.backupsDesc}</p>
+
+          {#if showBackupSettings}
+            <div class="settings-block">
+              <label class="setting-row">
+                <span>{t().backup.intervalLabel}</span>
+                <select bind:value={config.intervalSec} onchange={saveConfig}>
+                  {#each intervalChoices as choice (choice.value)}<option value={choice.value}>{choice.label}</option>{/each}
+                </select>
+              </label>
+              <label class="setting-row">
+                <span>{t().backup.maxCountLabel}</span>
+                <select bind:value={config.maxCount} onchange={saveConfig}>
+                  {#each maxCountChoices as choice (choice.value)}<option value={choice.value}>{choice.label}</option>{/each}
+                </select>
+              </label>
+              <label class="setting-row">
+                <span>{t().backup.maxAiSnapshotsLabel}</span>
+                <input type="number" min="1" max="200" bind:value={config.maxAiSnapshots} onchange={saveConfig} />
+              </label>
+              <div class="settings-note">
+                {t().backup.settingsNotePrefix}<code>.penwright/backups/</code>{t().backup.settingsNoteSuffix}
+              </div>
+            </div>
+          {/if}
+
+          {#if backups.length === 0}
+            <div class="hsec-empty">{t().history.backupsEmpty}</div>
+          {:else}
+            <ul class="hrows">
+              {#each backups as b (b.timestamp)}
+                <li class="hrow">
+                  <div class="hrow-info">
+                    <div class="hrow-main">{formatDate(b.timestampMs)}</div>
+                    <div class="hrow-meta">{t().backup.fileCount(b.fileCount)} · {formatSize(b.totalBytes)} · {relativeTime(b.timestampMs)}</div>
+                  </div>
+                  <button
+                    class="restore-btn"
+                    type="button"
+                    onclick={() => { historyNotice = ''; dialog = { kind: 'restoreBackup', snap: b }; }}
+                    disabled={applyingBackup}
+                  >{t().history.restore}</button>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </section>
+      </div>
+    {/if}
   {/if}
 </div>
 
@@ -362,21 +595,20 @@
           <button type="button" onclick={() => { dialog = null; }}>{t().common.cancel}</button>
           <button type="button" class="primary" onclick={() => { if (dialog?.kind === 'delete') void deleteVersion(dialog.groupSource, dialog.path); }}>{t().project.deleteVersion}</button>
         </div>
-      {:else}
+      {:else if dialog.kind === 'swap'}
         <p class="dialog-title">{t().project.makeMainConfirm}</p>
         <div class="dialog-actions">
           <button type="button" onclick={() => { dialog = null; }}>{t().common.cancel}</button>
           <button type="button" class="primary" onclick={() => { if (dialog?.kind === 'swap') void makeMain(dialog.path); }}>{t().project.makeMain}</button>
         </div>
+      {:else}
+        <p class="dialog-title confirm-pre">{t().backup.applyConfirm(formatDate(dialog.snap.timestampMs))}</p>
+        <div class="dialog-actions">
+          <button type="button" onclick={() => { dialog = null; }}>{t().common.cancel}</button>
+          <button type="button" class="primary" onclick={() => { if (dialog?.kind === 'restoreBackup') void confirmRestoreBackup(dialog.snap); }} disabled={applyingBackup}>{t().common.confirm}</button>
+        </div>
       {/if}
   </div>
-{/if}
-
-{#if showHistory}
-  <HistoryDialog
-    onClose={() => showHistory = false}
-    onRestored={() => { showHistory = false; void refreshAll(); }}
-  />
 {/if}
 
 <style>
@@ -404,6 +636,53 @@
   }
   .empty-state { padding: 32px 16px; text-align: center; color: #888; }
   .empty-state .muted { font-size: 12px; color: #bbb; }
+
+  .view-tabs {
+    flex-shrink: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 8px 12px;
+    border-bottom: 1px solid #f0f0f0;
+    background: #fafafa;
+  }
+  .view-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 8px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: #666;
+    font-size: 12px;
+    font-weight: 500;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+  }
+  .view-tab:hover { color: #222; background: #f0f0f2; }
+  .view-tab.active {
+    background: #fff;
+    color: #18181b;
+    border-color: #e4e4e7;
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  }
+  .tab-badge {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: #efefef;
+    color: #666;
+  }
+  .tab-badge.accent {
+    background: #fff7ed;
+    color: var(--accent);
+  }
+
   .save-card {
     flex-shrink: 0;
     display: flex;
@@ -446,6 +725,13 @@
     letter-spacing: 0.5px;
     color: #aaa;
   }
+  .section-title {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #888;
+  }
   .group { border-bottom: 1px solid #f5f5f5; }
   .group-head {
     width: 100%;
@@ -484,13 +770,13 @@
   }
   .kebab {
     flex-shrink: 0;
-    width: 44px;
-    height: 44px;
+    width: 36px;
+    height: 36px;
     border: none;
     border-radius: 8px;
     background: transparent;
     color: #666;
-    font-size: 22px;
+    font-size: 20px;
     line-height: 1;
     letter-spacing: 0;
     cursor: pointer;
@@ -510,14 +796,14 @@
     flex-direction: column;
   }
   .action-menu button {
-    min-height: 44px;
+    min-height: 40px;
     padding: 8px 12px;
     border: none;
     border-radius: 8px;
     background: transparent;
     color: #222;
     font: inherit;
-    font-size: 15px;
+    font-size: 14px;
     text-align: left;
     cursor: pointer;
   }
@@ -529,32 +815,116 @@
     border: none;
     border-radius: 6px;
     background: transparent;
-    color: #aaa;
+    color: #888;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
   }
-  .history-btn {
-    flex-shrink: 0;
+  .icon-btn:hover { background: #f0f0f2; color: #222; }
+  .scroll-area { flex: 1; min-height: 0; overflow-y: auto; }
+
+  .history-body {
+    padding: 10px 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .notice {
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 12px;
+  }
+  .hsec { display: flex; flex-direction: column; gap: 6px; }
+  .hsec-head {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 8px;
-    width: calc(100% - 24px);
-    margin: 10px 12px 12px;
-    padding: 10px 12px;
-    border: 1px solid #e5e5e5;
-    border-radius: 8px;
+  }
+  .hsec-actions { display: flex; align-items: center; gap: 2px; }
+  .hsec-desc { margin: 0; font-size: 11.5px; color: #888; line-height: 1.4; }
+  .hsec-empty {
+    font-size: 12px;
+    color: #aaa;
+    padding: 8px 0;
+  }
+  .hrows {
+    list-style: none;
+    margin: 2px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .hrow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 8px;
+    border: 1px solid #f0f0f2;
+    border-radius: 7px;
     background: #fff;
-    color: #444;
-    font-size: 13px;
+  }
+  .hrow-info { min-width: 0; flex: 1; }
+  .hrow-main {
+    font-size: 12px;
+    font-weight: 500;
+    color: #222;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .hrow-main.dim { color: #777; font-weight: 400; }
+  .hrow-meta { font-size: 11px; color: #999; margin-top: 1px; }
+  .restore-btn, .undo-btn {
+    flex-shrink: 0;
+    padding: 4px 8px;
+    border: 1px solid #e4e4e7;
+    border-radius: 6px;
+    background: #fff;
+    color: #333;
+    font-size: 11.5px;
+    font-weight: 500;
     font-family: inherit;
     cursor: pointer;
   }
-  .history-icon { font-size: 15px; line-height: 1; color: var(--accent); }
-  .history-label { flex: 1; text-align: left; font-weight: 500; }
-  .history-chevron { color: #bbb; font-size: 16px; }
-  .scroll-area { flex: 1; min-height: 0; overflow-y: auto; }
+  .restore-btn:hover, .undo-btn:hover { border-color: var(--accent); color: var(--accent); background: #fff7ed; }
+  .restore-btn:disabled, .undo-btn:disabled { opacity: 0.45; cursor: default; }
+
+  .settings-block {
+    padding: 8px 10px;
+    border: 1px solid #ececef;
+    border-radius: 8px;
+    background: #fafafa;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: #555;
+  }
+  .setting-row select, .setting-row input {
+    padding: 3px 6px;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    background: #fff;
+    font: inherit;
+    font-size: 11.5px;
+    color: #222;
+    max-width: 130px;
+  }
+  .settings-note { font-size: 11px; color: #888; line-height: 1.35; }
+  .settings-note code { font-size: 10.5px; background: #eee; padding: 0 3px; border-radius: 3px; }
 
   .dialog-backdrop {
     position: fixed;
@@ -581,15 +951,16 @@
     box-shadow: 0 16px 48px rgba(0, 0, 0, 0.2);
   }
   .dialog-title { margin: 0; font-size: 14px; line-height: 1.45; color: #222; }
+  .confirm-pre { white-space: pre-line; }
   .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
   .dialog-actions button {
-    min-height: 44px;
+    min-height: 40px;
     padding: 8px 14px;
     border: 1px solid #e5e5e5;
     border-radius: 8px;
     background: #fff;
     font: inherit;
-    font-size: 14px;
+    font-size: 13.5px;
     cursor: pointer;
   }
   .dialog-actions .primary {

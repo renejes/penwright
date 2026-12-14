@@ -4056,8 +4056,12 @@ tool(
       const mergedContent = resolveIncludes(rootFile);
       const doc = deserializeTypst(mergedContent);
       const style = readProjectStyle(rootDir);
+      const comments = state.projectDir
+        ? listComments(state.projectDir).filter((c) => !c.resolved)
+        : [];
       const buffer = await serializeDocx(doc, rootDir, mergedContent, style, {
         renderTypstSnippet: createMcpSnippetRenderer(rootDir),
+        comments,
       });
       fs.writeFileSync(absOutput, buffer);
 
