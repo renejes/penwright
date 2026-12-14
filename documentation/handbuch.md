@@ -702,7 +702,7 @@ Wenn ein externes Tool (ein KI-Agent, der MCP-Server, …) eine Datei im Projekt
 
 ### Derselbe Ordner auf einem anderen Geraet
 
-`versions/`, die Backups und die KI-Snapshots liegen im Projekt. Kopierst du den Ordner, oder synchronisiert Dropbox ihn, sieht das iPad dieselben Kapitel und dieselben Versionen. Penwright schiebt keinen Git-Remote.
+`versions/`, die Backups und die KI-Snapshots liegen im Projekt. Kopierst du den Ordner, oder synchronisiert Dropbox ihn, sieht das iPad dieselben Kapitel und dieselben Versionen — inklusive offline gerenderter Typst-Live-PDF-Vorschau, PDF-Export in den Projektordner und projektweiter Suche (`Cmd+Shift+F`). Penwright schiebt keinen Git-Remote.
 
 ---
 

@@ -197,7 +197,7 @@ export function handleMessage(message: ExtensionMessage): void {
   // Handle panel toggles from main process menu
   if (msg.type === 'togglePanel') {
     if (msg.panel === 'sidebar') panelState.showSidebar = !panelState.showSidebar;
-    if (msg.panel === 'preview' && !ipadSkips()) panelState.showPreview = !panelState.showPreview;
+    if (msg.panel === 'preview') panelState.showPreview = !panelState.showPreview;
     if (msg.panel === 'chat' && !ipadSkips()) panelState.showChat = !panelState.showChat;
   }
 
@@ -297,6 +297,11 @@ export function handleMessage(message: ExtensionMessage): void {
     tabState.currentFile = '';
     tabState.currentContent = '';
     tabState.isSaved = true;
+    previewState.pdfData = null;
+    previewState.error = '';
+    previewState.compiling = false;
+    previewState.dirty = false;
+    previewState.scrollTarget = '';
     projectState.open = false;
     projectState.name = '';
     zoomState.editor = 1.0;

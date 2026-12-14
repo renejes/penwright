@@ -29,7 +29,7 @@ this repository’s source in another project. Details below.
 | Host | What it is |
 |---|---|
 | **Mac** | The Electron app. Writing, design, live PDF, export, in-app chat, MCP. |
-| **iPad** | A Tauri writing host in the same repo. The same editor and the same project folder. No Typst compile, no design studio, no chat. |
+| **iPad** | A Tauri writing host in the same repo. The same editor, the same project folder, **in-process Typst 0.15.1 live PDF preview**, PDF export and project-wide search. No design studio, no chat. |
 
 The Mac app does not auto-reopen a project. It starts at the Start Screen.
 
@@ -70,7 +70,8 @@ The iPad app is for writing in a project that already lives in a folder you can 
 - Open a project folder, create a project from a template or a bundled preset, and close it
 - Edit `.typ` chapters, add folders and images, and manage chapters (`#include`) and comments
 - Save, read, edit, rename and delete chapter versions, and swap one in as the living chapter
-- Find and replace in the open chapter, insert a cross-reference, and complete `@` citations from the project’s `.bib` files, including `zotero.bib`
+- Render a **live PDF preview** completely offline via an in-process Typst 0.15.1 compiler (bundled OFL fonts & `@preview` packages), with single/2-up view, zoom, click-in-PDF source jump, and **Export PDF** directly into the project folder
+- Find and replace in the open chapter **and across the whole project** (`Cmd+Shift+F`, leaving `style.typ` untouched), insert a cross-reference, and complete `@` citations from the project’s `.bib` files, including `zotero.bib`
 - Open PDFs that sit in the project, including `sources/`
 - Open a linked Zotero PDF from a Dropbox folder you pick once. The file stays in that folder; it is not copied into `sources/`. The match is the file name stored in `zotero.bib`
 - Keep auto-backups and step back the latest AI edit
@@ -78,10 +79,8 @@ The iPad app is for writing in a project that already lives in a folder you can 
 
 **It does not**
 
-- Compile Typst or show a live PDF preview
-- Export PDF, DOCX, print or web
-- Run the in-app chat or the design tools
-- Search the whole project
+- Export DOCX, print-ready bleed PDF or web
+- Run the in-app chat or the design tools (`style.typ` stays untouched on iPad)
 - Watch a Better BibTeX export. Linking the library — copying `zotero.bib` and keeping it updated while Zotero runs — stays on the Mac. The iPad reads the `zotero.bib` that is already in the project
 
 ## Two apps, one desk — or each on its own
@@ -165,7 +164,7 @@ preview and export still work. Cursor IDE and Claude remain optional under
 Mac: Electron 41 · electron-vite 5 · Svelte 5 (runes) · TipTap / ProseMirror 3 · pdf.js ·
 bundled Typst 0.15.1 · `@cursor/sdk` (in-app agent)
 
-iPad: Tauri 2 · the same Svelte editor · scoped folder access · no Typst compiler
+iPad: Tauri 2 · the same Svelte editor · scoped folder access · in-process Typst 0.15.1 (offline)
 
 ## Development
 

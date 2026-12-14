@@ -2,12 +2,15 @@
  * Installs the iPad host before the Svelte app loads.
  * `window.electronAPI` exists so the shell's existing invoke() calls resolve;
  * the penwright channel itself is the third IPC adapter (see ipcAdapter.ts).
- * Nothing here starts a second process or compiles Typst. Recovery writes
- * `.penwright/backups` and `.penwright/ai-snapshots` — the same stores as the Mac.
+ * Live PDF preview compiles in-process via the Rust `TypstEngine` (zero
+ * subprocesses, zero network). Recovery writes `.penwright/backups` and
+ * `.penwright/ai-snapshots` — the same stores as the Mac.
  */
 
 import type { ExtensionMessage, WebviewMessage } from '../editor/lib/messages';
+import { base64ToBytes, IpadLiveCompiler, type LiveCompileSource } from './compiler';
 import { bytesToBase64, IpadProject, type HostMessage } from './session';
+import type { IpadReplaceOptions, IpadSearchOptions } from './search';
 import { listFolders, pickFolder, scopedProjectFs, type FolderHandle } from './scoped';
 import { presetBundle, projectGallery, rootedFs, safeProjectName, templateFiles } from './newProject';
 import { sanitizeBackupConfig, DEFAULT_BACKUP_CONFIG, type BackupConfig } from './recovery';
@@ -17,6 +20,7 @@ import { MAC_ONLY_HINT } from './writingSurface';
 
 const LOCALE_KEY = 'penwright-ipad-locale';
 const PANEL_KEY = 'penwright-ipad-panels';
+const PREVIEW_MODE_KEY = 'penwright-ipad-preview-mode';
 const PREF_PREFIX = 'penwright-ipad-prefs:';
 const BACKUP_KEY = 'penwright-ipad-backup';
 const ZOTERO_PDF_KEY = 'penwright-ipad-zotero-pdf-folder';
@@ -46,8 +50,19 @@ export class IpadHost {
   private backupTimer: ReturnType<typeof setTimeout> | null = null;
   private backupErrorTold = false;
   private zoteroPdfList: string[] | null = null;
+  private previewOpen = false;
+  private previewMode: 'auto' | 'manual' = 'auto';
+  private readonly compiler: IpadLiveCompiler;
   private readonly listeners = new Set<Listener>();
   private readonly imageUrls = new Map<string, string>();
+
+  constructor() {
+    this.compiler = new IpadLiveCompiler((msg) => this.emit(msg));
+    const savedMode = localStorage.getItem(PREVIEW_MODE_KEY);
+    if (savedMode === 'manual' || savedMode === 'auto') {
+      this.previewMode = savedMode;
+    }
+  }
 
   addListener(handler: Listener): void {
     this.listeners.add(handler);
@@ -63,6 +78,7 @@ export class IpadHost {
 
   closeProject(): void {
     this.clearBackupTimer();
+    this.compiler.reset();
     this.project = null;
     this.folderId = null;
     this.backupErrorTold = false;
@@ -237,10 +253,33 @@ export class IpadHost {
         return (await this.findCitationPdf(String(args[0] ?? ''))).path;
       case 'project:pickZoteroPdfFolder':
         return this.pickZoteroPdfFolder();
-      case 'project:search':
-        return { files: [], totalMatches: 0, truncated: false, error: MAC_ONLY_HINT };
-      case 'project:replaceAll':
-        return { filesChanged: 0, totalReplacements: 0, error: MAC_ONLY_HINT };
+      case 'preview:compile':
+        return this.triggerCompile();
+      case 'export:pdf':
+        return this.exportPdf();
+      case 'project:search': {
+        const opts = (args[0] ?? {}) as Partial<IpadSearchOptions>;
+        if (!this.project) return { files: [], totalMatches: 0, truncated: false };
+        return this.project.search({
+          query: String(opts.query ?? ''),
+          caseSensitive: opts.caseSensitive === true,
+          wholeWord: opts.wholeWord === true,
+          regex: opts.regex === true,
+          includeBib: opts.includeBib === true,
+        });
+      }
+      case 'project:replaceAll': {
+        const opts = (args[0] ?? {}) as Partial<IpadReplaceOptions>;
+        if (!this.project) return { filesChanged: 0, totalReplacements: 0 };
+        return this.project.replaceAll({
+          query: String(opts.query ?? ''),
+          replacement: String(opts.replacement ?? ''),
+          caseSensitive: opts.caseSensitive === true,
+          wholeWord: opts.wholeWord === true,
+          regex: opts.regex === true,
+          includeBib: opts.includeBib === true,
+        });
+      }
       case 'textfile:read':
         return this.project?.readTextFile(String(args[0] ?? '')) ?? '';
       case 'textfile:readBinary': {
@@ -256,11 +295,17 @@ export class IpadHost {
         return this.recent();
       case 'persist:getPanelState': {
         const stored = readJson<Record<string, unknown>>(PANEL_KEY, {});
-        return { ...stored, showPreview: false, showChat: false };
+        this.previewOpen = stored.showPreview === true;
+        return { ...stored, showChat: false };
       }
       case 'persist:savePanelState': {
         const incoming = (args[0] ?? {}) as Record<string, unknown>;
-        localStorage.setItem(PANEL_KEY, JSON.stringify({ ...incoming, showPreview: false, showChat: false }));
+        const wasOpen = this.previewOpen;
+        this.previewOpen = incoming.showPreview === true;
+        localStorage.setItem(PANEL_KEY, JSON.stringify({ ...incoming, showChat: false }));
+        if (!wasOpen && this.previewOpen && this.project && !this.compiler.hasPdf) {
+          void this.triggerCompile();
+        }
         return true;
       }
       case 'persist:isOnboardingSeen':
@@ -268,9 +313,13 @@ export class IpadHost {
       case 'persist:setOnboardingSeen':
         return true;
       case 'persist:getPreviewMode':
-        return 'manual';
-      case 'persist:setPreviewMode':
-        return 'manual';
+        return this.previewMode;
+      case 'persist:setPreviewMode': {
+        const next = args[0] === 'manual' ? 'manual' : 'auto';
+        this.previewMode = next;
+        localStorage.setItem(PREVIEW_MODE_KEY, next);
+        return next;
+      }
       case 'app:getLocale':
         return localStorage.getItem(LOCALE_KEY);
       case 'app:setLocale':
@@ -279,7 +328,7 @@ export class IpadHost {
       case 'app:getPlatform':
         return 'ios';
       case 'app:checkTypst':
-        return null;
+        return true;
       case 'app:openExternal': {
         const url = typeof args[0] === 'string' ? args[0] : '';
         if (url.startsWith('https://')) window.open(url, '_blank');
@@ -430,15 +479,78 @@ export class IpadHost {
     this.useFolder(folder);
     await this.project!.activate(folder.name || 'Projekt');
     this.startBackups();
+    if (this.previewOpen) void this.triggerCompile();
   }
 
   private useFolder(folder: FolderHandle, fs = scopedProjectFs(folder.id)): void {
     this.clearBackupTimer();
+    this.compiler.reset();
     this.backupErrorTold = false;
     this.imageUrls.forEach((url) => URL.revokeObjectURL(url));
     this.imageUrls.clear();
     this.folderId = folder.id;
-    this.project = new IpadProject(fs, (msg) => this.emit(msg));
+    this.project = new IpadProject(
+      fs,
+      (msg) => this.emit(msg),
+      (rel, content) => this.onProjectFileMutated(rel, content),
+    );
+  }
+
+  private compileSource(): LiveCompileSource | null {
+    const project = this.project;
+    if (!project) return null;
+    return {
+      getFs: () => project.getProjectFs(),
+      getLiveOverride: () => project.getLiveOverride(),
+      resolveCompileRoot: () => project.resolveCompileRoot(),
+    };
+  }
+
+  private onProjectFileMutated(rel: string, content: string | Uint8Array | null): void {
+    void this.compiler.mirrorFile(rel, content);
+    const source = this.compileSource();
+    if (source && this.previewOpen && this.previewMode === 'auto') {
+      this.compiler.schedule(source);
+    }
+  }
+
+  private async triggerCompile(): Promise<{ ok: boolean; error?: string }> {
+    const source = this.compileSource();
+    if (!source) return { ok: false, error: 'Kein Projekt geöffnet.' };
+    const res = await this.compiler.compileNow(source);
+    if (!res) return { ok: true };
+    return res.ok ? { ok: true } : { ok: false, error: res.error ?? undefined };
+  }
+
+  private async exportPdf(): Promise<{ ok: boolean; path?: string; error?: string }> {
+    const source = this.compileSource();
+    const project = this.project;
+    if (!source || !project) {
+      return { ok: false, error: this.locale() === 'de' ? 'Kein Projekt geöffnet.' : 'No project open.' };
+    }
+    this.emit({ type: 'exportStatus', exporting: true, format: 'pdf' });
+    try {
+      const res = await this.compiler.compileNow(source);
+      const b64 = res?.ok ? res.pdfBase64 : this.compiler.cachedPdfBase64;
+      if (!b64) {
+        const error = res?.error || (this.locale() === 'de' ? 'PDF-Kompilierung fehlgeschlagen.' : 'PDF compilation failed.');
+        this.notice(error);
+        return { ok: false, error };
+      }
+      const savedRel = await project.saveExportedPdf(base64ToBytes(b64));
+      this.notice(
+        this.locale() === 'de'
+          ? `PDF im Projektordner gespeichert: ${savedRel}`
+          : `PDF saved in project folder: ${savedRel}`,
+      );
+      return { ok: true, path: savedRel };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.notice(message);
+      return { ok: false, error: message };
+    } finally {
+      this.emit({ type: 'exportStatus', exporting: false, format: '' });
+    }
   }
 
   private async createProject(templateId: string, projectName: string): Promise<void> {
@@ -463,6 +575,7 @@ export class IpadHost {
       const prefer = files['chapters/01-chapter.typ'] ? 'chapters/01-chapter.typ' : undefined;
       await this.project!.activate(name, prefer);
       this.startBackups();
+      if (this.previewOpen) void this.triggerCompile();
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       if (!/cancel/i.test(message)) this.notice(message);
@@ -488,6 +601,7 @@ export class IpadHost {
     this.useFolder(folder, rootedFs(parent, name));
     await this.project!.activate(name, preset.manifest.openFile);
     this.startBackups();
+    if (this.previewOpen) void this.triggerCompile();
   }
 
   private async recent(): Promise<Array<{ path: string; name: string; timestamp: number }>> {

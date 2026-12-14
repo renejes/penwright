@@ -4,12 +4,27 @@
   import { TextLayer } from 'pdfjs-dist';
   import { zoomState } from '../appState.svelte';
   import { t } from '@shared/i18n/store.svelte';
+  import { isIpadHost } from '@shared/hostKind';
 
   // Set up worker from pdfjs-dist
   pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
     'pdfjs-dist/build/pdf.worker.mjs',
     import.meta.url,
   ).href;
+
+  /**
+   * WKWebView never finishes a module worker, so getDocument stays on
+   * "loading" and the preview stays blank. Importing the worker on the main
+   * thread makes pdf.js use its in-page engine instead (same as PdfFileViewer).
+   */
+  let ipadEngine: Promise<void> | null = null;
+  function useMainThreadPdfEngine(): Promise<void> {
+    if (!isIpadHost()) return Promise.resolve();
+    const host = globalThis as { pdfjsWorker?: { WorkerMessageHandler?: unknown } };
+    if (host.pdfjsWorker?.WorkerMessageHandler) return Promise.resolve();
+    ipadEngine ??= import('pdfjs-dist/build/pdf.worker.mjs').then(() => undefined);
+    return ipadEngine;
+  }
 
   let {
     pdfData = null,
@@ -103,10 +118,12 @@
     observer?.disconnect();
 
     try {
+      await useMainThreadPdfEngine();
       if (currentPdf) {
         currentPdf.destroy();
       }
-      currentPdf = await pdfjsLib.getDocument({ data }).promise;
+      // Copy buffer so pdf.js worker transfer never detaches `previewState.pdfData`.
+      currentPdf = await pdfjsLib.getDocument({ data: data.slice() }).promise;
       pageCount = currentPdf.numPages;
 
       // Create placeholder divs for each page

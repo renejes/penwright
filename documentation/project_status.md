@@ -15,7 +15,7 @@ Zwei Hosts, ein Projektordner:
 | Host | Rolle |
 |---|---|
 | **Mac** | Electron-App. Schreiben, Gestalten, Live-PDF, Export, Chat, MCP. Typst-CLI ist gebündelt. |
-| **iPad** | Tauri-Schreibhost im selben Repo. Derselbe Editor, derselbe Ordner. Kein Kompilieren, kein Design-Studio, kein Chat. |
+| **iPad** | Tauri-Schreibhost im selben Repo. Derselbe Editor, derselbe Ordner, **In-Process Typst-0.15.1-Live-PDF-Vorschau**, PDF-Export und projektweite Suche. Kein Design-Studio, kein Chat. |
 
 Projekt-first: jedes Projekt ist ein Ordner. Kapitelversionen (`versions/`), Auto-Backups, KI-Snapshots, UI-Präferenzen und In-App-Chats liegen darin. Die Mac-App startet am Start Screen und öffnet kein Projekt von allein. Dropbox ist die Wolke: der Ordner wandert, die Fassung wandert mit.
 
@@ -66,9 +66,9 @@ Beide Netze gelten auf dem iPad für dieselben Ordner. Das Intervall und die Anz
 
 Schreibhost für einen Projektordner, den man auswählen kann (Dropbox eingeschlossen). Derselbe Serializer wie auf dem Mac.
 
-**Kann:** Projekt öffnen, aus Vorlage oder Preset anlegen, schließen. Kapitel bearbeiten, Ordner und Bilder, Kapitel (`#include`) und Kommentare. Versionen anlegen, lesen, bearbeiten, umbenennen, löschen, zur Hauptfassung machen. Suchen und Ersetzen im offenen Kapitel, Querverweis, `@` aus den `.bib`-Dateien inklusive `zotero.bib`. PDFs im Projekt öffnen, auch unter `sources/`. Einen Zotero-PDF-Ordner einmal wählen und die verknüpfte PDF daraus öffnen, ohne sie nach `sources/` zu kopieren; der Abgleich ist der Dateiname aus `zotero.bib`. Auto-Backups und die letzte KI-Änderung. Menüknopf mit denselben Namen wie die Mac-Menüleiste, soweit die Aktion hier läuft.
+**Kann:** Projekt öffnen, aus Vorlage oder Preset anlegen, schließen. Kapitel bearbeiten, Ordner und Bilder, Kapitel (`#include`) und Kommentare. **In-Process Typst-0.15.1-Live-PDF-Vorschau** (komplett offline mit gebündelten OFL-Fonts & `@preview`-Packages, Einzel-/Doppelseite, Vorschau-Zoom, Klick im PDF → Sprung zur Textstelle, Auto-/Manuell-Modus) sowie **PDF-Export** direkt in den Projektordner. Versionen anlegen, lesen, bearbeiten, umbenennen, löschen, zur Hauptfassung machen. Suchen und Ersetzen **im offenen Kapitel und im gesamten Projekt** (`Cmd+Shift+F`, `style.typ` bleibt geschützt), Querverweis, `@` aus den `.bib`-Dateien inklusive `zotero.bib`. PDFs im Projekt öffnen, auch unter `sources/`. Einen Zotero-PDF-Ordner einmal wählen und die verknüpfte PDF daraus öffnen, ohne sie nach `sources/` zu kopieren; der Abgleich ist der Dateiname aus `zotero.bib`. Auto-Backups und die letzte KI-Änderung. Menüknopf mit denselben Namen wie die Mac-Menüleiste, soweit die Aktion hier läuft.
 
-**Kann nicht:** Typst kompilieren, Live-PDF, Export (PDF, DOCX, Druck, Web), Chat, Design-Werkzeuge, Suche im ganzen Projekt, eine Better-BibTeX-Datei beobachten. Die Bibliothek verknüpft man auf dem Mac. Das iPad liest die `zotero.bib`, die schon im Projekt liegt.
+**Kann nicht:** DOCX-/Druck-/Web-Export, In-App-Chat, Design-Werkzeuge (`style.typ` bleibt unangetastet), eine Better-BibTeX-Datei beobachten. Die Bibliothek verknüpft man auf dem Mac. Das iPad liest die `zotero.bib`, die schon im Projekt liegt.
 
 ---
 
@@ -116,9 +116,9 @@ Geladen werden die Projektregeln (`settingSources: ['project']`), nicht `~/.curs
 | | |
 |---|---|
 | Mac | Electron 41 · electron-vite 5 · Svelte 5 (Runes) |
-| iPad | Tauri 2 · dieselbe Svelte-Oberfläche · Ordnerfreigabe · kein Typst |
+| iPad | Tauri 2 · dieselbe Svelte-Oberfläche · Ordnerfreigabe · In-Process Typst **0.15.1** (`typst` + `typst-pdf` Crates, offline) |
 | Editor | TipTap / ProseMirror 3 · CodeMirror 6 · pdf.js 5 |
-| Satz (nur Mac) | gebündeltes Typst **0.15.1**, 24 Packages, 7 OFL-Familien (meist variabel) |
+| Satz | gebündeltes Typst **0.15.1** (CLI auf Mac, In-Process Rust auf iPad), 24 Packages, 7 OFL-Familien (meist variabel) |
 | Persistenz | electron-store (`penwright-settings`) auf dem Mac + projektlokales `.penwright/` und `versions/` |
 | MCP | `@modelcontextprotocol/server` 2.0.0 · Zod 4 · Bun-Binary + Node-esbuild-Fallback |
 | In-App-Agent | `@cursor/sdk` **1.5.2** · Host `src/main/cursorAgentHost.ts` · Entwurf `src/main/draftFs.ts` · UI `ChatPanel.svelte` |
@@ -139,7 +139,7 @@ Die Round-Trip-Baseline ist leer. Das Pixel-Gate hasht **Pixel**, nicht PNG-Byte
 ## Distribution
 
 - **macOS / Apple Silicon:** **0.21.8**, Developer ID `Rene Jesser (3LAHNFWNT3)`, nicht notariert (`mac.notarize: false`). DMG: `release/Penwright-0.21.8-arm64.dmg`. WYSIWYG-Satz-Ansicht mit Papierblatt-Satzspiegel, Live-Design-Spiegel (inkl. gebündelter OFL-Fonts) und echten PDF-Seitenmarkern, ruhige Fußnoten & Fließtext-Zitate, natives `#outline()` und `#figure(table(...))` mit bearbeitbarer Tabellenunterschrift/Label, Inline-Kommentare & Termlisten, ruhigere Rohblöcke, mitwachsendes KI-Chat-Eingabefeld, gefixte Standalone-MCP-Binary sowie URL-/Raw-sicherer Block-Splitter (`scanLine`) und korrektes Tabellenkopf-Padding (`show table.cell.where(y: 0): set text(...)`). Erststart über Rechtsklick → Öffnen.
-- **iPad:** Schreibhost **0.21.0** ist am 2026-11-26 auf dem gekoppelten **iPad Air 11 RJ** installiert (`online.penwright.ipad`, Entwicklungsprofil, Team `3LAHNFWNT3`). Kein App-Store-Paket. Der DMG ist nur der Mac. Chat, Typst und der Schreibbaum sind auf dem iPad nicht dabei. Die gemeinsame Oberfläche (Orange, Lucide) schon. Beim ersten Start muss der Entwickler auf dem Gerät vertraut werden: Einstellungen → Allgemein → VPN und Geräteverwaltung.
+- **iPad:** Schreibhost **0.21.8** (`online.penwright.ipad`, Entwicklungsprofil, Team `3LAHNFWNT3`) inkl. **In-Process Typst-0.15.1-Live-PDF-Vorschau**, PDF-Export und projektweiter Suche (`aarch64-apple-ios` Staticlib + Rust-Unit-Tests verifiziert; Installation auf gekoppeltem iPad über `npm run ipad`). Kein App-Store-Paket. Der DMG ist nur der Mac. Chat, Design-Studio und der Schreibbaum bleiben auf dem Mac. Beim ersten Start muss der Entwickler auf dem Gerät vertraut werden: Einstellungen → Allgemein → VPN und Geräteverwaltung.
 - **Windows:** verdrahtet, auf echtem Gerät **nicht** verifiziert.
 - **Linux:** AppImage-Pfad existiert; Claude-Desktop-Wizard n/a.
 - Kein Auto-Updater. Domain `penwright.online` ist kanonisch, aber noch nicht registriert. Handbuch liegt in der App (`handbook.md` / `handbuch.md`).
@@ -153,7 +153,7 @@ Nicht hier pflegen — in [next-steps.md](next-steps.md):
 - Domain + Impressum + SBOM
 - Windows auf echtem Gerät
 - Anwaltliches Gegenlesen der Lizenz (PolyForm Strict unverändert; Zusätze stehen nur in `LICENSE.md`)
-- iPad: App-Store-Paket, Typst-Vorschau bleibt draußen
+- iPad: App-Store-Paket (In-Process-Live-PDF-Vorschau, PDF-Export und Projekt-Suche sind implementiert)
 
 ---
 

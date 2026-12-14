@@ -523,7 +523,6 @@
           if (typeof s.chatWidth === 'number') panelState.chatWidth = s.chatWidth;
           if (typeof s.chatHeight === 'number') panelState.chatHeight = s.chatHeight;
           if (isIpadHost()) {
-            panelState.showPreview = false;
             panelState.showChat = false;
           }
         }
@@ -598,6 +597,29 @@
     (window as unknown as { electronAPI?: { invoke(channel: string, ...args: unknown[]): Promise<unknown> } })
       .electronAPI?.invoke('preview:compile');
   }
+
+  // On iPad, opening the preview (or opening a project while preview is already
+  // open) triggers an immediate in-process compile if no PDF has been rendered
+  // yet or if edits accumulated while the panel was closed. Keystrokes while
+  // preview is already open are debounced by IpadHost.
+  let ipadPreviewWasOpen = false;
+  $effect(() => {
+    if (!isIpadHost()) return;
+    const open = hasFileOpen && panelState.showPreview;
+    if (!open) {
+      ipadPreviewWasOpen = false;
+      return;
+    }
+    const justOpened = !ipadPreviewWasOpen;
+    ipadPreviewWasOpen = true;
+    const needInitial = untrack(() => !previewState.compiling && (
+      (!previewState.pdfData && !previewState.error)
+      || (justOpened && previewState.dirty && previewState.mode === 'auto')
+    ));
+    if (needInitial) {
+      untrack(() => refreshPreview());
+    }
+  });
 
   /**
    * A save overwrote somebody else's concurrent change. Main already preserved
@@ -1080,7 +1102,6 @@
     }
     if (mod && e.shiftKey && e.key === 'p') {
       e.preventDefault();
-      if (isIpadHost()) { macOnlyHint = t().app.macOnly; return; }
       panelState.showPreview = !panelState.showPreview;
     }
     if (mod && !e.shiftKey && !e.altKey && (e.key === 'j' || e.key === 'J')) {
@@ -1436,7 +1457,7 @@
         </div>
       </div>
 
-      {#if hasFileOpen && panelState.showPreview && !isIpadHost()}
+      {#if hasFileOpen && panelState.showPreview}
         <ResizeHandle
           orientation="vertical"
           onResize={(delta) => {
@@ -1572,8 +1593,8 @@
       <button
         class="status-toggle"
         class:active={panelState.showPreview}
-        onclick={() => { if (isIpadHost()) { onMacOnly(); return; } panelState.showPreview = !panelState.showPreview; }}
-        title={isIpadHost() ? t().app.macOnly : 'Cmd+Shift+P'}
+        onclick={() => { panelState.showPreview = !panelState.showPreview; }}
+        title="Cmd+Shift+P"
         aria-label={t().app.togglePreview}
         aria-pressed={panelState.showPreview}
       >

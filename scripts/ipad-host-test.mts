@@ -11,6 +11,12 @@ import { serializeTypst } from '../src/editor/lib/serializer.ts';
 import { deserializeTypst } from '../src/editor/lib/deserializer.ts';
 import { adapterKind } from '../src/shared/hostKind.ts';
 import { bytesToBase64, IpadProject, type HostMessage } from '../src/ipad/session.ts';
+import {
+  collectProjectSnapshot,
+  IpadLiveCompiler,
+  type TypstFilePayload,
+  type TypstNativeBridge,
+} from '../src/ipad/compiler.ts';
 import type { DirItem, ProjectFs } from '../src/ipad/projectFs.ts';
 import {
   bibReadOrder,
@@ -304,5 +310,151 @@ const broughtBack = await project.undoAiSnapshot();
 assert.equal(broughtBack.undone, true);
 assert.equal(fs.text.get('chapters/gone.typ'), 'wieder da');
 assert.equal(fs.text.has(older), true);
+
+// ── iPad live PDF compiler mirror + compile lifecycle ──────────────────────
+const compileFs = memoryFs({
+  'main.typ': '#import "style.typ": *\n#include "chapters/01.typ"\n',
+  'style.typ': '#set text(font: "Inter")\n// alpha token in style\n',
+  'chapters/01.typ': '= Einleitung\n\nErster alpha Absatz.\n',
+  'chapters/02.typ': '= Methode\n\nZweiter Alpha Absatz.\n',
+  'references.bib': '@book{alpha2026, title = {Alpha Study}, year = {2026}}\n',
+  'versions/chapters/01.typ/alt.typ': '= Alt\n\nalpha\n',
+  'sources/paper.pdf': 'raw-pdf-bytes',
+});
+await compileFs.writeBytes('assets/fig.png', new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
+
+const snapshot = await collectProjectSnapshot(compileFs, {
+  rel: 'chapters/01.typ',
+  content: '= Einleitung\n\nLive ungespeichert.\n',
+});
+const snapRels = snapshot.map((f) => f.rel);
+assert.ok(snapRels.includes('main.typ'));
+assert.ok(snapRels.includes('style.typ'));
+assert.ok(snapRels.includes('chapters/01.typ'));
+assert.ok(snapRels.includes('references.bib'));
+assert.ok(snapRels.includes('assets/fig.png'));
+assert.equal(snapRels.some((r) => r.startsWith('versions/') || r.startsWith('sources/')), false);
+assert.equal(
+  snapshot.find((f) => f.rel === 'chapters/01.typ')?.text,
+  '= Einleitung\n\nLive ungespeichert.\n',
+  'live override replaces disk content in snapshot',
+);
+assert.equal(
+  snapshot.find((f) => f.rel === 'assets/fig.png')?.base64,
+  bytesToBase64(new Uint8Array([0x89, 0x50, 0x4e, 0x47])),
+);
+
+const compilerEvents: HostMessage[] = [];
+const bridgeLog: string[] = [];
+let nextCompileOk = true;
+const mockBridge: TypstNativeBridge = {
+  async syncFiles(files: TypstFilePayload[]) {
+    bridgeLog.push(`sync:${files.length}`);
+    return files.length;
+  },
+  async updateFile(rel) {
+    bridgeLog.push(`update:${rel}`);
+  },
+  async removeFile(rel) {
+    bridgeLog.push(`remove:${rel}`);
+  },
+  async clearFiles() {
+    bridgeLog.push('clear');
+  },
+  async compile(rootRel) {
+    bridgeLog.push(`compile:${rootRel}`);
+    if (nextCompileOk) {
+      return {
+        ok: true,
+        pdfBase64: bytesToBase64(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d])),
+        error: null,
+        warnings: [],
+        pageCount: 1,
+        elapsedMs: 12,
+      };
+    }
+    return {
+      ok: false,
+      pdfBase64: null,
+      error: 'chapters/01.typ:3:1: syntax error',
+      warnings: [],
+      pageCount: 0,
+      elapsedMs: 4,
+    };
+  },
+};
+
+const mutated: string[] = [];
+const searchProj = new IpadProject(compileFs, () => {}, (rel) => mutated.push(rel));
+await searchProj.activate('Hausarbeit', 'chapters/01.typ');
+
+const liveCompiler = new IpadLiveCompiler((m) => compilerEvents.push(m), mockBridge, 10);
+const sourceAdapter = {
+  getFs: () => searchProj.getProjectFs(),
+  getLiveOverride: () => searchProj.getLiveOverride(),
+  resolveCompileRoot: () => searchProj.resolveCompileRoot(),
+};
+
+const firstCompile = await liveCompiler.compileNow(sourceAdapter);
+assert.equal(firstCompile?.ok, true);
+assert.equal(liveCompiler.hasPdf, true);
+assert.ok(bridgeLog[0].startsWith('sync:'));
+assert.equal(bridgeLog[1], 'compile:main.typ');
+assert.equal(compilerEvents.at(-1)?.type, 'previewPdfUpdate');
+
+// Subsequent compile only pushes live file delta, no full re-sync.
+await liveCompiler.mirrorFile('chapters/01.typ', '= Neu\n');
+const secondCompile = await liveCompiler.compileNow(sourceAdapter);
+assert.equal(secondCompile?.ok, true);
+assert.equal(bridgeLog.filter((e) => e.startsWith('sync:')).length, 1);
+assert.ok(bridgeLog.includes('update:chapters/01.typ'));
+
+// Error path emits compileError.
+nextCompileOk = false;
+await liveCompiler.compileNow(sourceAdapter);
+assert.equal(compilerEvents.at(-1)?.type, 'compileError');
+assert.equal(compilerEvents.at(-1)?.error, 'chapters/01.typ:3:1: syntax error');
+
+liveCompiler.reset();
+assert.equal(liveCompiler.hasPdf, false);
+assert.equal(bridgeLog.at(-1), 'clear');
+
+// ── iPad project-wide Search & Replace + PDF export ───────────────────────
+const found = await searchProj.search({
+  query: 'alpha',
+  caseSensitive: false,
+  wholeWord: true,
+  regex: false,
+  includeBib: false,
+});
+assert.equal(found.totalMatches, 3, 'finds alpha in style.typ, 01.typ, and 02.typ');
+
+const foundWithBib = await searchProj.search({
+  query: 'alpha',
+  caseSensitive: false,
+  wholeWord: false,
+  regex: false,
+  includeBib: true,
+});
+assert.ok(foundWithBib.files.some((f) => f.relPath === 'references.bib'));
+
+const replaced = await searchProj.replaceAll({
+  query: 'alpha',
+  replacement: 'beta',
+  caseSensitive: false,
+  wholeWord: true,
+  regex: false,
+  includeBib: false,
+});
+assert.equal(replaced.filesChanged, 2, 'replaces in chapters only, never touches style.typ');
+assert.equal(replaced.totalReplacements, 2);
+assert.ok(compileFs.text.get('style.typ')?.includes('alpha'), 'style.typ stays untouched');
+assert.ok(compileFs.text.get('chapters/01.typ')?.includes('beta'));
+assert.ok(compileFs.text.get('chapters/02.typ')?.includes('beta'));
+assert.ok(mutated.includes('chapters/01.typ'));
+
+const savedPdf = await searchProj.saveExportedPdf(new Uint8Array([0x25, 0x50, 0x44, 0x46]));
+assert.equal(savedPdf, 'Hausarbeit.pdf');
+assert.equal((await compileFs.readBytes('Hausarbeit.pdf')).length, 4);
 
 console.log('ipad-host-test: ok');

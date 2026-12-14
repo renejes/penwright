@@ -19,6 +19,14 @@ import {
 import { commentId, parseComment, serializeComment, type CommentFile } from './commentFiles';
 import type { ProjectFs, TreeEntry } from './projectFs';
 import {
+  replaceInIpadProject,
+  searchIpadProject,
+  type IpadReplaceOptions,
+  type IpadReplaceResults,
+  type IpadSearchOptions,
+  type IpadSearchResults,
+} from './search';
+import {
   applyBackup,
   createBackup,
   listAiSnapshots,
@@ -69,7 +77,53 @@ export class IpadProject {
   constructor(
     private readonly fs: ProjectFs,
     private readonly emit: (msg: HostMessage) => void,
+    private readonly onFileMutated?: (rel: string, content: string | Uint8Array | null) => void,
   ) {}
+
+  getProjectFs(): ProjectFs {
+    return this.fs;
+  }
+
+  getLiveOverride(): { rel: string; content: string } | null {
+    return this.currentRel ? { rel: this.currentRel, content: this.currentContent } : null;
+  }
+
+  async resolveCompileRoot(): Promise<string | null> {
+    return this.rootRel();
+  }
+
+  async search(opts: IpadSearchOptions): Promise<IpadSearchResults> {
+    return searchIpadProject(this.fs, opts, this.getLiveOverride());
+  }
+
+  async replaceAll(opts: IpadReplaceOptions): Promise<IpadReplaceResults> {
+    const result = await replaceInIpadProject(
+      this.fs,
+      opts,
+      this.getLiveOverride(),
+      (rel, nextContent) => {
+        if (this.currentRel === rel) {
+          this.currentContent = nextContent;
+          this.emit({ type: 'update', content: nextContent });
+        }
+        this.onFileMutated?.(rel, nextContent);
+      },
+    );
+    if (result.filesChanged > 0) this.emit({ type: 'filetreeChanged' });
+    return result;
+  }
+
+  async saveExportedPdf(bytes: Uint8Array): Promise<string> {
+    const rawName = (this.folderName || 'document')
+      .replace(/[\\/:*?"<>|]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const base = rawName || 'document';
+    const rel = `${base}.pdf`;
+    await this.fs.writeBytes(rel, bytes);
+    this.emit({ type: 'filetreeChanged' });
+    return rel;
+  }
 
   async activate(name: string, prefer?: string): Promise<void> {
     this.folderName = name;
@@ -151,8 +205,11 @@ export class IpadProject {
     const stem = rel.split('/').pop()!.replace(/\.typ$/i, '').replace(/-/g, ' ');
     const title = stem.charAt(0).toUpperCase() + stem.slice(1);
     const nextRoot = appendInclude(rootContent, rel);
-    await this.fs.writeText(rel, `= ${title}\n\n`);
+    const chapterText = `= ${title}\n\n`;
+    await this.fs.writeText(rel, chapterText);
     await this.fs.writeText(root, nextRoot);
+    this.onFileMutated?.(rel, chapterText);
+    this.onFileMutated?.(root, nextRoot);
     if (this.currentRel === root) {
       this.currentContent = nextRoot;
       this.emit({ type: 'update', content: nextRoot });
@@ -319,12 +376,14 @@ export class IpadProject {
     if (bytes === this.currentContent) return;
     await this.fs.writeText(this.currentRel, bytes);
     this.currentContent = bytes;
+    this.onFileMutated?.(this.currentRel, bytes);
     this.emit({ type: 'saveStatus', saved: true });
   }
 
   async writeTextFile(rel: string, content: string): Promise<void> {
     if (saveRefusal(rel)) throw new Error(MAC_ONLY_HINT);
     await this.fs.writeText(rel, content);
+    this.onFileMutated?.(rel, content);
     this.emit({ type: 'filetreeChanged' });
   }
 
@@ -407,6 +466,7 @@ export class IpadProject {
       /* the folder is already there */
     }
     await this.fs.writeBytes(dest, data);
+    this.onFileMutated?.(dest, data);
     this.emit({ type: 'filetreeChanged' });
     const src = relativeBetween(this.currentRel, dest);
     this.emit({ type: 'insertImage', src });
@@ -597,6 +657,7 @@ export class IpadProject {
     const next = swapped(liveText, versionText);
     await this.fs.writeText(versionRel, next.version);
     await this.fs.writeText(source, next.live);
+    this.onFileMutated?.(source, next.live);
     if (this.currentRel === source) {
       this.currentContent = next.live;
       this.emit({ type: 'update', content: next.live });
@@ -646,6 +707,9 @@ export class IpadProject {
       this.currentContent = open.content;
       this.emit({ type: 'update', content: open.content });
     }
+    for (const file of result.files) {
+      this.onFileMutated?.(file.rel, file.content);
+    }
     if (result.restored > 0) this.emit({ type: 'filetreeChanged' });
     return { ok: result.ok, restored: result.restored };
   }
@@ -661,6 +725,7 @@ export class IpadProject {
         this.currentContent = result.content;
         this.emit({ type: 'update', content: result.content });
       }
+      this.onFileMutated?.(result.rel, result.content);
       this.emit({ type: 'filetreeChanged' });
     }
     return { undone: result.undone, count: result.count };
