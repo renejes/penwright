@@ -548,13 +548,14 @@ fn hash_bytes(bytes: &[u8]) -> u64 {
 
 fn resolve_resource_subdir(resource_dir: Option<&Path>, subdir: &str) -> Option<PathBuf> {
     if let Some(base) = resource_dir {
-        let direct = base.join(subdir);
-        if direct.is_dir() {
-            return Some(direct);
-        }
-        let nested = base.join("resources").join(subdir);
-        if nested.is_dir() {
-            return Some(nested);
+        for candidate in [
+            base.join(subdir),
+            base.join("assets").join(subdir),
+            base.join("resources").join(subdir),
+        ] {
+            if candidate.is_dir() {
+                return Some(candidate);
+            }
         }
     }
     // Dev / `cargo test` fallback: `<repo>/resources/<subdir>`.

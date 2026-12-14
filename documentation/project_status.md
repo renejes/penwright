@@ -1,6 +1,6 @@
 # Penwright — aktueller Stand
 
-> **Stand:** 2026-12-14 · App **0.21.8** · `MCP_SETUP_VERSION` **0.45.0** · Typst **0.15.1** · MCP **65 Tools** · SDK `@modelcontextprotocol/server` **2.0.0** · `@cursor/sdk` **1.5.2** (In-App-Agent, nur Mac)
+> **Stand:** 2026-12-14 · App **0.22.0** · `MCP_SETUP_VERSION` **0.45.0** · Typst **0.15.1** · MCP **65 Tools** · SDK `@modelcontextprotocol/server` **2.0.0** · `@cursor/sdk` **1.5.2** (In-App-Agent, nur Mac)
 >
 > Diese Datei ist der **aktuelle** Stand, kein Changelog. Session-Verlauf: [handover.md](handover.md), [done/](done/). Offene Arbeit: [next-steps.md](next-steps.md). Architektur für Agents: [CLAUDE.md](../CLAUDE.md).
 
@@ -140,8 +140,8 @@ Die Round-Trip-Baseline ist leer. Das Pixel-Gate hasht **Pixel**, nicht PNG-Byte
 
 ## Distribution
 
-- **macOS / Apple Silicon:** **0.21.8**, Developer ID `Rene Jesser (3LAHNFWNT3)`, nicht notariert (`mac.notarize: false`). DMG: `release/Penwright-0.21.8-arm64.dmg`. WYSIWYG-Satz-Ansicht mit Papierblatt-Satzspiegel, Live-Design-Spiegel (inkl. gebündelter OFL-Fonts) und echten PDF-Seitenmarkern, ruhige Fußnoten & Fließtext-Zitate, natives `#outline()` und `#figure(table(...))` mit bearbeitbarer Tabellenunterschrift/Label, Inline-Kommentare & Termlisten, ruhigere Rohblöcke, mitwachsendes KI-Chat-Eingabefeld, gefixte Standalone-MCP-Binary sowie URL-/Raw-sicherer Block-Splitter (`scanLine`) und korrektes Tabellenkopf-Padding (`show table.cell.where(y: 0): set text(...)`). Erststart über Rechtsklick → Öffnen.
-- **iPad:** Schreibhost **0.21.8** (`online.penwright.ipad`, Entwicklungsprofil, Team `3LAHNFWNT3`) inkl. **In-Process Typst-0.15.1-Live-PDF-Vorschau**, PDF-Export und projektweiter Suche (`aarch64-apple-ios` Staticlib + Rust-Unit-Tests verifiziert; Installation auf gekoppeltem iPad über `npm run ipad`). Kein App-Store-Paket. Der DMG ist nur der Mac. Chat, Design-Studio und der Schreibbaum bleiben auf dem Mac. Beim ersten Start muss der Entwickler auf dem Gerät vertraut werden: Einstellungen → Allgemein → VPN und Geräteverwaltung.
+- **macOS / Apple Silicon:** **0.22.0**, Developer ID `Rene Jesser (3LAHNFWNT3)`, nicht notariert (`mac.notarize: false`). DMG: `release/Penwright-0.22.0-arm64.dmg`. WYSIWYG-Satz-Ansicht mit Papierblatt-Satzspiegel, Live-Design-Spiegel (inkl. gebündelter OFL-Fonts) und echten PDF-Seitenmarkern, verankertes Link-Popover, mark-übergreifendes Suchen & Ersetzen, Dokumentstatistik mit Wortziel, bereinigtes HTML-Paste, verbesserter DOCX-Export (Kopf-/Fußzeilen, Kommentare, Querverweise, Tabellenbreiten), einheitlicher Verlauf (**Fassungen** | **Auto & KI**), gehärtete Style-/Backup-Guards sowie Dropbox-/Cloud-Sync-Konflikterkennung & Vergleichsdialog. Erststart über Rechtsklick → Öffnen.
+- **iPad:** **0.22.0** (`online.penwright.ipad`, Entwicklungsprofil, Team `3LAHNFWNT3`, installiert auf dem gekoppelten **iPad Air 11 RJ**) inkl. **In-Process Typst-0.15.1-Live-PDF-Vorschau** (offline mit gebündelten OFL-Fonts & `@preview`-Packages), PDF-Export in den Projektordner, projektweiter Suche (`Cmd+Shift+F`), Klick-im-PDF-Sprung und Dropbox-/Cloud-Sync-Konflikt-Handling. Kein App-Store-Paket. Der DMG ist nur der Mac. Chat, Design-Studio und der Schreibbaum bleiben auf dem Mac. Beim ersten Start muss der Entwickler auf dem Gerät vertraut werden: Einstellungen → Allgemein → VPN und Geräteverwaltung.
 - **Windows:** verdrahtet, auf echtem Gerät **nicht** verifiziert.
 - **Linux:** AppImage-Pfad existiert; Claude-Desktop-Wizard n/a.
 - Kein Auto-Updater. Domain `penwright.online` ist kanonisch, aber noch nicht registriert. Handbuch liegt in der App (`handbook.md` / `handbuch.md`).

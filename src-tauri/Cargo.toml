@@ -1,6 +1,6 @@
 [package]
 name = "penwright-ipad"
-version = "0.21.8"
+version = "0.22.0"
 description = "Penwright on iPad — writing host with in-process Typst live preview. The Mac app stays Electron."
 authors = ["René Jesser"]
 edition = "2021"
