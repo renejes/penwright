@@ -6,6 +6,7 @@
  */
 
 import { execFile, type ChildProcess } from 'child_process';
+import * as os from 'os';
 import * as path from 'path';
 import * as fs from 'fs';
 import { EventEmitter } from 'events';
@@ -33,11 +34,13 @@ export class TypstCompiler extends EventEmitter {
 
   private doCompilePdf(): void {
     const dir = path.dirname(this.filePath);
-    const outPath = path.join(dir, '.penwright-preview.pdf');
 
     // Supersede any in-flight compile: kill it and bump the sequence so its
     // (now stale) callback is ignored.
     const seq = ++this.compileSeq;
+    // Write preview PDF to os.tmpdir() — never inside the synced project
+    // folder (prevents Dropbox/iCloud churn on every keystroke compile).
+    const outPath = path.join(os.tmpdir(), `penwright-preview-${process.pid}-${seq}.pdf`);
     if (this.activeChild) {
       this.activeChild.kill();
       this.activeChild = null;
@@ -52,10 +55,14 @@ export class TypstCompiler extends EventEmitter {
       { cwd: dir, timeout: 30000 },
       async (error, _stdout, stderr) => {
         // Drop results from a superseded run (killed or simply out of order).
-        if (seq !== this.compileSeq) return;
+        if (seq !== this.compileSeq) {
+          fs.promises.unlink(outPath).catch(() => {});
+          return;
+        }
         this.activeChild = null;
 
         if (error) {
+          fs.promises.unlink(outPath).catch(() => {});
           const diagnostics = this.parseErrors(stderr);
           this.emit('error', diagnostics);
           return;
@@ -64,8 +71,9 @@ export class TypstCompiler extends EventEmitter {
         try {
           const pdfBuffer = await fs.promises.readFile(outPath);
           this.emit('compiledPdf', pdfBuffer);
+        } catch {} finally {
           fs.promises.unlink(outPath).catch(() => {});
-        } catch {}
+        }
       },
     );
   }
@@ -73,29 +81,31 @@ export class TypstCompiler extends EventEmitter {
   /**
    * One-off compile used by the safe-apply engine to check whether a staged
    * design change still compiles — BEFORE it's committed. Uses its own temp
-   * file and does NOT emit preview events or touch the debounced in-flight
-   * compile. Resolves with the PDF on success (so the caller can show it
-   * without a second compile) or the diagnostics on failure.
+   * file in `os.tmpdir()` and does NOT emit preview events or touch the
+   * debounced in-flight compile. Resolves with the PDF on success (so the
+   * caller can show it without a second compile) or the diagnostics on failure.
    */
   verify(): Promise<{ ok: true; pdf: Buffer } | { ok: false; errors: { message: string; line?: number }[] }> {
     return new Promise((resolve) => {
       const dir = path.dirname(this.filePath);
-      const outPath = path.join(dir, '.penwright-verify.pdf');
+      const outPath = path.join(os.tmpdir(), `penwright-verify-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.pdf`);
       execFile(
         getTypstPath(),
         buildTypstCompileArgs([this.filePath, outPath]),
         { cwd: dir, timeout: 30000 },
         async (error, _stdout, stderr) => {
           if (error) {
+            fs.promises.unlink(outPath).catch(() => {});
             resolve({ ok: false, errors: this.parseErrors(stderr) });
             return;
           }
           try {
             const pdf = await fs.promises.readFile(outPath);
-            fs.promises.unlink(outPath).catch(() => {});
             resolve({ ok: true, pdf });
           } catch {
             resolve({ ok: false, errors: [{ message: 'Compilation produced no output.' }] });
+          } finally {
+            fs.promises.unlink(outPath).catch(() => {});
           }
         },
       );

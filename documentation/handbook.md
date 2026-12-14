@@ -702,7 +702,7 @@ When an external tool (an AI agent, the MCP server, …) modifies a file in the 
 
 ### The same folder on another device
 
-`versions/`, the backups and the AI snapshots sit inside the project. Copy the folder, or let Dropbox sync it, and the iPad sees the same chapters and the same versions — including offline in-process Typst live PDF preview, PDF export into the project folder, and project-wide search (`Cmd+Shift+F`). Penwright does not push a Git remote.
+`versions/`, the backups and the AI snapshots sit inside the project. Copy the folder, or let Dropbox sync it, and the iPad sees the same chapters and the same versions — including offline in-process Typst live PDF preview, PDF export into the project folder, and project-wide search (`Cmd+Shift+F`). When returning to the iPad after editing on the Mac, Penwright automatically reloads cleanly synced chapters; if simultaneous edits or a Dropbox conflict copy (`conflicted copy` / `In Konflikt stehende Kopie`) occur, Penwright opens a line-diff comparison dialog on both Mac and iPad and safely archives the alternate copy under `versions/`. Penwright does not push a Git remote.
 
 ---
 

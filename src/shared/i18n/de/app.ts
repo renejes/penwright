@@ -66,6 +66,38 @@ export const app: AppMessages = {
   // hat. Die andere Fassung liegt als Snapshot vor — also Hinweis, kein Fehler.
   overwroteExternalChange: (file: string): string =>
     file
-      ? `${file} wurde waehrend deiner Bearbeitung anderswo geaendert. Deine Fassung wurde gespeichert; die andere liegt unter Verlauf ▸ KI-Aenderungen.`
-      : 'Eine Datei wurde waehrend deiner Bearbeitung anderswo geaendert. Deine Fassung wurde gespeichert; die andere liegt unter Verlauf ▸ KI-Aenderungen.',
+      ? `${file} wurde während deiner Bearbeitung anderswo geändert. Deine Fassung wurde gespeichert; die andere liegt unter Verlauf ▸ Auto & KI.`
+      : 'Eine Datei wurde während deiner Bearbeitung anderswo geändert. Deine Fassung wurde gespeichert; die andere liegt unter Verlauf ▸ Auto & KI.',
+
+  // Cloud-Sync / Dropbox Konflikte
+  liveSyncConflictBanner: (file: string): string =>
+    `${file} wurde extern geändert (z. B. über Dropbox), während du noch ungespeicherte Änderungen hast.`,
+  cloudConflictsBanner: (count: number): string =>
+    count === 1
+      ? '1 Cloud-Konfliktkopie (Dropbox/Sync) im Projekt gefunden.'
+      : `${count} Cloud-Konfliktkopien (Dropbox/Sync) im Projekt gefunden.`,
+  conflictReviewBtn: 'Vergleichen',
+  conflictDialogTitle: 'Sync-Konflikt prüfen',
+  conflictLiveSubtitle: (file: string): string =>
+    `${file} hat sowohl lokale als auch externe Änderungen. Wähle, wie vorgegangen werden soll — nichts geht verloren.`,
+  conflictFileSubtitle: (original: string, conflict: string): string =>
+    `Vergleich zwischen ${original} (aktuell) und ${conflict} (Konfliktkopie).`,
+  conflictCurrentLabel: 'Aktuelle Fassung (dieses Gerät)',
+  conflictIncomingLabel: 'Externe Fassung (Sync)',
+  conflictIdentical: 'Beide Fassungen sind inhaltlich identisch.',
+  conflictDiffStats: (added: number, removed: number): string =>
+    `+${added} / −${removed} Zeilen`,
+  conflictCollapsedLines: (count: number): string =>
+    `… ${count} unveränderte Zeilen …`,
+  conflictKeepLocal: 'Meine behalten',
+  conflictUseExternal: 'Externe übernehmen',
+  conflictSaveBoth: 'Beide behalten (als Version)',
+  conflictKeepOriginal: 'Aktuelle behalten',
+  conflictUseCopy: 'Konfliktkopie übernehmen',
+  conflictMoveToVersions: 'Als Kapitelversion ablegen',
+  conflictBackupHint: 'Die jeweils andere Fassung wird automatisch sicher unter „Versionen“ abgelegt.',
+  conflictResolvedSaved: (versionRel?: string): string =>
+    versionRel
+      ? `Konflikt gelöst. Sicherungskopie liegt unter ${versionRel}.`
+      : 'Konflikt gelöst.',
 };

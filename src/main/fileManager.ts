@@ -29,6 +29,7 @@ import { parseSettings } from '../shared/settingsParser';
 import { TypstCompiler } from './typstCompiler';
 import { appState } from './appState';
 import { checkLock, acquireLock, releaseLock } from '../shared/lockFile';
+import { isCloudConflictFile } from '../shared/cloudConflicts';
 import {
   addRecentProject,
   saveProjectBackup,
@@ -674,21 +675,39 @@ function setupFileWatcher(): void {
 
     if (changedPath === appState.currentFilePath && diskContent !== null) {
       if (diskContent !== appState.currentContent) {
-        // Snapshot what we're replacing so the user can step back to it.
-        pushAiSnapshot(changedPath, appState.currentContent);
+        if (appState.isDirty) {
+          // Unsaved local edits collided with an incoming external change (e.g.
+          // Dropbox sync from iPad). Preserve the incoming copy in snapshots and
+          // let the user compare & decide instead of silently clobbering typing.
+          pushAiSnapshot(changedPath, diskContent);
+          const relPath = appState.projectDir
+            ? path.relative(appState.projectDir, changedPath).replace(/\\/g, '/')
+            : path.basename(changedPath);
+          appState.mainWindow?.webContents.send('penwright', {
+            type: 'syncConflict',
+            file: changedPath,
+            relPath,
+            localContent: appState.currentContent,
+            diskContent,
+          });
+          addBreadcrumb('file', `external change arrived while dirty: ${path.basename(changedPath)}`);
+        } else {
+          // Clean local buffer: seamless reload (Mac ↔ iPad handoff / MCP edit).
+          pushAiSnapshot(changedPath, appState.currentContent);
 
-        appState.currentContent = diskContent;
-        appState.isDirty = false;
-        updateTitle();
-        publishSession();
-        appState.mainWindow?.webContents.send('penwright', {
-          type: 'update',
-          content: appState.currentContent,
-        });
-        appState.mainWindow?.webContents.send('penwright', {
-          type: 'saveStatus',
-          saved: true,
-        });
+          appState.currentContent = diskContent;
+          appState.isDirty = false;
+          updateTitle();
+          publishSession();
+          appState.mainWindow?.webContents.send('penwright', {
+            type: 'update',
+            content: appState.currentContent,
+          });
+          appState.mainWindow?.webContents.send('penwright', {
+            type: 'saveStatus',
+            saved: true,
+          });
+        }
       }
     }
 
@@ -731,6 +750,9 @@ function setupFileWatcher(): void {
       } catch { /* vanished again — fall through to the refresh */ }
     }
     scheduleFiletreeRefresh();
+    if (appState.projectDir && isCloudConflictFile(path.relative(appState.projectDir, addedPath))) {
+      appState.mainWindow?.webContents.send('penwright', { type: 'cloudConflictsChanged' });
+    }
     if (affectsCompiledOutput(addedPath)) scheduleRecompile();
   });
 
@@ -738,6 +760,9 @@ function setupFileWatcher(): void {
     if (path.basename(removedPath).startsWith('.penwright-')) return;
     const ours = wasDeletedByUs(removedPath);
     scheduleFiletreeRefresh();
+    if (appState.projectDir && isCloudConflictFile(path.relative(appState.projectDir, removedPath))) {
+      appState.mainWindow?.webContents.send('penwright', { type: 'cloudConflictsChanged' });
+    }
     if (ours) return;   // our own delete needs no recompile — we triggered one
     if (affectsCompiledOutput(removedPath)) scheduleRecompile();
   });

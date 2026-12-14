@@ -32,6 +32,10 @@
   import ResizeHandle from './components/ResizeHandle.svelte';
   import StartScreen from './components/StartScreen.svelte';
   import IpadMenu from './components/IpadMenu.svelte';
+  import ConflictDialog, {
+    type CloudConflictEntry,
+    type LiveSyncConflict,
+  } from './components/ConflictDialog.svelte';
   import { isIpadHost } from '@shared/hostKind';
   import { t, applyLocale, i18nState, setLocale } from '@shared/i18n/store.svelte';
   import { createEditor } from '../editor/lib/editor';
@@ -463,6 +467,8 @@
     window.addEventListener('penwright:project-closed', onProjectClosed as EventListener);
     // Named handlers (not inline closures) so onDestroy can remove them.
     window.addEventListener('penwright:external-write-overwritten', onExternalWriteOverwritten as EventListener);
+    window.addEventListener('penwright:sync-conflict', onSyncConflict as EventListener);
+    window.addEventListener('penwright:cloud-conflicts-changed', onCloudConflictsChanged);
     window.addEventListener('penwright:show-mcp-wizard', onShowMcpWizard);
     window.addEventListener('penwright:show-mcp-connection', onShowMcpConnection);
     window.addEventListener('penwright:show-onboarding', onShowOnboarding);
@@ -631,6 +637,50 @@
     const detail = (e as CustomEvent<{ file?: string }>).detail;
     overwrittenFile = detail?.file ? detail.file.split('/').pop() ?? detail.file : '';
   }
+
+  let liveConflict = $state<LiveSyncConflict | null>(null);
+  let cloudConflicts = $state<CloudConflictEntry[]>([]);
+  let showConflictDialog = $state(false);
+  let dismissedCloudConflictBanner = $state(false);
+
+  async function refreshCloudConflicts(): Promise<void> {
+    if (!hasFileOpen) {
+      cloudConflicts = [];
+      return;
+    }
+    try {
+      const api = (window as unknown as {
+        electronAPI?: { invoke(channel: string, ...args: unknown[]): Promise<unknown> };
+      }).electronAPI;
+      const list = await api?.invoke('sync:listConflicts');
+      cloudConflicts = Array.isArray(list) ? (list as CloudConflictEntry[]) : [];
+      if (cloudConflicts.length === 0) dismissedCloudConflictBanner = false;
+    } catch {
+      cloudConflicts = [];
+    }
+  }
+
+  function onSyncConflict(e: Event): void {
+    const detail = (e as CustomEvent<LiveSyncConflict>).detail;
+    if (!detail) return;
+    liveConflict = detail;
+    showConflictDialog = true;
+  }
+
+  function onCloudConflictsChanged(): void {
+    dismissedCloudConflictBanner = false;
+    void refreshCloudConflicts();
+  }
+
+  $effect(() => {
+    if (hasFileOpen) {
+      void refreshCloudConflicts();
+    } else {
+      cloudConflicts = [];
+      liveConflict = null;
+      showConflictDialog = false;
+    }
+  });
 
   // Anchor the comment to the current selection (preferred) or the word
   // under the cursor (fallback). Computes a source-offset hint by walking
@@ -919,6 +969,10 @@
 
   function onProjectClosed() {
     loadedPrefsForProject = '';
+    liveConflict = null;
+    cloudConflicts = [];
+    showConflictDialog = false;
+    dismissedCloudConflictBanner = false;
   }
 
   function openPdfTabFromHover(filePath: string) {
@@ -1254,6 +1308,8 @@
     window.removeEventListener('penwright:insert-design-element', handleInsertDesignElement as EventListener);
     window.removeEventListener('penwright:comment-created', onCommentCreatedAtApp as EventListener);
     window.removeEventListener('penwright:external-write-overwritten', onExternalWriteOverwritten as EventListener);
+    window.removeEventListener('penwright:sync-conflict', onSyncConflict as EventListener);
+    window.removeEventListener('penwright:cloud-conflicts-changed', onCloudConflictsChanged);
     window.removeEventListener('penwright:project-closed', onProjectClosed as EventListener);
     window.removeEventListener('penwright:preview-jump', handlePreviewJump as EventListener);
     window.removeEventListener('penwright:show-mcp-wizard', onShowMcpWizard);
@@ -1273,7 +1329,24 @@
   <!-- Titlebar drag region (macOS hiddenInset) -->
   <div class="titlebar-drag-region"></div>
 
-  {#if overwrittenFile !== null}
+  {#if liveConflict !== null}
+    <div class="conflict-banner" role="alert">
+      <span>{t().app.liveSyncConflictBanner(liveConflict.relPath)}</span>
+      <button class="conflict-dismiss" onclick={() => { showConflictDialog = true; }}>
+        {t().app.conflictReviewBtn}
+      </button>
+    </div>
+  {:else if cloudConflicts.length > 0 && !dismissedCloudConflictBanner}
+    <div class="conflict-banner" role="status">
+      <span>{t().app.cloudConflictsBanner(cloudConflicts.length)}</span>
+      <button class="conflict-dismiss" onclick={() => { showConflictDialog = true; }}>
+        {t().app.conflictReviewBtn}
+      </button>
+      <button class="conflict-dismiss" onclick={() => { dismissedCloudConflictBanner = true; }}>
+        {t().common.close}
+      </button>
+    </div>
+  {:else if overwrittenFile !== null}
     <div class="conflict-banner" role="status">
       <span>{t().app.overwroteExternalChange(overwrittenFile)}</span>
       <button class="conflict-dismiss" onclick={() => (overwrittenFile = null)}>
@@ -1573,6 +1646,24 @@
       <ReferencePicker
         onClose={() => (showReferencePicker = false)}
         onPick={insertReferenceFromPicker}
+      />
+    {/if}
+    {#if showConflictDialog && (liveConflict || cloudConflicts.length > 0)}
+      <ConflictDialog
+        {liveConflict}
+        {cloudConflicts}
+        onClose={() => { showConflictDialog = false; }}
+        onResolved={(msg) => {
+          if (liveConflict) {
+            liveConflict = null;
+          }
+          void refreshCloudConflicts().then(() => {
+            if (!liveConflict && cloudConflicts.length === 0) {
+              showConflictDialog = false;
+            }
+          });
+          if (msg) uiState.banner = msg;
+        }}
       />
     {/if}
   </div>

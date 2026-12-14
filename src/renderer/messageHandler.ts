@@ -244,6 +244,26 @@ export function handleMessage(message: ExtensionMessage): void {
       detail: { file: msg.file as string },
     }));
   }
+  // An external sync change collided with unsaved local edits (Mac or iPad).
+  if (msg.type === 'syncConflict') {
+    const payload = msg as unknown as {
+      file?: string;
+      relPath?: string;
+      localContent?: string;
+      diskContent?: string;
+    };
+    window.dispatchEvent(new CustomEvent('penwright:sync-conflict', {
+      detail: {
+        file: payload.file ?? '',
+        relPath: payload.relPath ?? payload.file ?? '',
+        localContent: payload.localContent ?? '',
+        diskContent: payload.diskContent ?? '',
+      },
+    }));
+  }
+  if (msg.type === 'cloudConflictsChanged') {
+    window.dispatchEvent(new CustomEvent('penwright:cloud-conflicts-changed'));
+  }
   if (msg.type === 'showReferencePicker') {
     window.dispatchEvent(new CustomEvent('penwright:open-reference-picker'));
   }

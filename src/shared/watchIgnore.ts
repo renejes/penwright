@@ -35,7 +35,8 @@ export function isIgnoredWatchPath(watchRoot: string, p: string): boolean {
   if (base === '.DS_Store') return true;
   // Preview PDF, export temp root, print style, math/SVG snippet renders.
   if (base.startsWith('.penwright-')) return true;
-  if (u.endsWith('.lock')) return true;
+  // Lock files and Dropbox conflicted copies of lock files (`.01.typ.lock (...)`).
+  if (u.endsWith('.lock') || (base.startsWith('.') && base.includes('.lock'))) return true;
 
   if (!u.startsWith(watchRoot + '/')) return false;
   const rel = u.slice(watchRoot.length + 1);

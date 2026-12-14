@@ -58,6 +58,8 @@ Derselbe Planer (`src/shared/chapterVersions.ts`) läuft auf dem Mac und auf dem
 
 **Einheitlicher Verlauf** im Projekt-Reiter bündelt alle drei Netze an einem Ort mit einfachem Umschalter (**Fassungen** | **Auto & KI**): Kapitelversionen direkt anlegen/verwalten, KI-Änderungen mit einem Klick zurückholen und Auto-Backups wiederherstellen. Vor jedem Backup-Restore legt Penwright (auf Mac **und** iPad) automatisch ein Sicherheits-Backup des aktuellen Stands an, sodass auch ein Restore jederzeit rückgängig machbar ist.
 
+**Dropbox- & Cloud-Sync-Schutz (Mac & iPad).** Temporäre Vorschau-/Verify-PDFs landen auf dem Mac im OS-Temp-Ordner (`os.tmpdir()`) statt im Dropbox-Ordner — kein Sync-Rauschen mehr beim Tippen. Landet eine externe Änderung (z. B. Dropbox-Sync zwischen Mac und iPad) bei sauberem Puffer, lädt Penwright nahtlos nach (inkl. automatischer Vordergrund-Prüfung auf dem iPad beim Zurückkehren in die App); bei ungespeicherten eigenen Änderungen oder Dropbox-/Nextcloud-/Syncthing-/OneDrive-Konfliktkopien (`*conflicted copy*` / `*In Konflikt stehende Kopie*`) warnt ein Banner und öffnet den **Konflikt-Vergleichsdialog** (`ConflictDialog.svelte`) mit Zeilen-Diff und sicherem Archivieren der anderen Fassung unter `versions/`.
+
 Beide Netze gelten auf dem iPad für dieselben Ordner. Das Intervall und die Anzahl der Backups stellt man dort ein. Das iPad schreibt keine Agenten-Änderungen; es kann eine Kopie zurückholen, die der Mac-Agent schon in den Ordner gelegt hat.
 
 ---

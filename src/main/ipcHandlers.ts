@@ -17,6 +17,14 @@ import { buildMenu } from './menuBuilder';
 import { openFile, saveFile, saveFileAs, autoSave, updateTitle, publishSession, popAiSnapshot, getAiSnapshotsList, getAiSnapshotCount, closeProjectInteractive , applySpellcheckLanguage } from './fileManager';
 import { isPathWithin } from './pathSecurity';
 import { getTypstPath } from './typstPath';
+import {
+  archiveLiveConflictVersion,
+  listProjectCloudConflicts,
+  readProjectCloudConflict,
+  resolveProjectCloudConflict,
+  type CloudConflictAction,
+} from './cloudSync';
+import { writeFileAtomic } from '../shared/fileWrite';
 
 /** Validates that a file path is within the current project directory (symlink-aware). */
 function isPathWithinProject(filePath: string): boolean {
@@ -1606,6 +1614,132 @@ export function setupIPC(): void {
       appState.mainWindow?.webContents.send('penwright', { type: 'filetreeChanged' });
     }
     return ok;
+  });
+
+  // ─── Cloud / Dropbox Sync Conflicts ────────────
+  ipcMain.handle('sync:listConflicts', () => {
+    if (!appState.projectDir) return [];
+    return listProjectCloudConflicts(appState.projectDir);
+  });
+
+  ipcMain.handle('sync:readConflict', (_event, conflictRel: string) => {
+    if (!appState.projectDir || typeof conflictRel !== 'string') return null;
+    const live = appState.currentFilePath
+      ? { absPath: appState.currentFilePath, content: appState.currentContent }
+      : null;
+    return readProjectCloudConflict(appState.projectDir, conflictRel, live);
+  });
+
+  ipcMain.handle('sync:resolveConflict', (_event, opts: {
+    conflictRel?: string;
+    action?: CloudConflictAction;
+    saveBackupVersion?: boolean;
+  }) => {
+    if (!appState.projectDir || !opts?.conflictRel || !opts?.action) {
+      return { ok: false, error: 'Missing project or conflict parameters.' };
+    }
+    const live = appState.currentFilePath
+      ? { absPath: appState.currentFilePath, content: appState.currentContent }
+      : null;
+    const res = resolveProjectCloudConflict(
+      appState.projectDir,
+      {
+        conflictRel: opts.conflictRel,
+        action: opts.action,
+        saveBackupVersion: opts.saveBackupVersion,
+      },
+      live,
+    );
+    if (res.ok) {
+      if (
+        res.updatedOriginalAbs
+        && res.updatedOriginalContent !== undefined
+        && appState.currentFilePath
+        && path.resolve(appState.currentFilePath) === path.resolve(res.updatedOriginalAbs)
+      ) {
+        appState.currentContent = res.updatedOriginalContent;
+        appState.isDirty = false;
+        updateTitle();
+        publishSession();
+        appState.mainWindow?.webContents.send('penwright', {
+          type: 'update',
+          content: appState.currentContent,
+        });
+        appState.mainWindow?.webContents.send('penwright', {
+          type: 'saveStatus',
+          saved: true,
+        });
+      }
+      appState.mainWindow?.webContents.send('penwright', { type: 'filetreeChanged' });
+      appState.mainWindow?.webContents.send('penwright', { type: 'cloudConflictsChanged' });
+      if (res.updatedOriginalAbs) getCompiler()?.compilePdf();
+    }
+    return res;
+  });
+
+  ipcMain.handle('sync:resolveLiveConflict', (_event, opts: {
+    action?: 'use-disk' | 'keep-local' | 'save-both';
+    diskContent?: string;
+  }) => {
+    if (!appState.currentFilePath || !opts?.action) {
+      return { ok: false, error: 'No active file.' };
+    }
+    const relPath = appState.projectDir
+      ? path.relative(appState.projectDir, appState.currentFilePath).replace(/\\/g, '/')
+      : path.basename(appState.currentFilePath);
+    const diskText = typeof opts.diskContent === 'string'
+      ? opts.diskContent
+      : (() => {
+          try { return fs.readFileSync(appState.currentFilePath!, 'utf-8'); } catch { return ''; }
+        })();
+
+    try {
+      let archivedVersionRel: string | undefined;
+      if (opts.action === 'use-disk') {
+        if (appState.projectDir) {
+          archivedVersionRel = archiveLiveConflictVersion(
+            appState.projectDir,
+            relPath,
+            'Lokal_vor_Sync',
+            appState.currentContent,
+          );
+        }
+        appState.currentContent = diskText;
+        appState.isDirty = false;
+        updateTitle();
+        publishSession();
+        appState.mainWindow?.webContents.send('penwright', {
+          type: 'update',
+          content: appState.currentContent,
+        });
+        appState.mainWindow?.webContents.send('penwright', {
+          type: 'saveStatus',
+          saved: true,
+        });
+      } else {
+        if (opts.action === 'save-both' && appState.projectDir) {
+          archivedVersionRel = archiveLiveConflictVersion(
+            appState.projectDir,
+            relPath,
+            'Extern_Sync',
+            diskText,
+          );
+        }
+        writeFileAtomic(appState.currentFilePath, appState.currentContent);
+        appState.isDirty = false;
+        updateTitle();
+        publishSession();
+        appState.mainWindow?.webContents.send('penwright', {
+          type: 'saveStatus',
+          saved: true,
+        });
+      }
+      appState.mainWindow?.webContents.send('penwright', { type: 'filetreeChanged' });
+      getCompiler()?.compilePdf();
+      return { ok: true, archivedVersionRel };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
   });
 
   // ─── Crash Reports ─────────────────────────────

@@ -16,6 +16,12 @@ import {
   versionFileRel,
   type VersionGroup,
 } from '../shared/chapterVersions';
+import {
+  conflictVersionName,
+  parseCloudConflict,
+  scanCloudConflicts,
+  type CloudConflictInfo,
+} from '../shared/cloudConflicts';
 import { commentId, parseComment, serializeComment, type CommentFile } from './commentFiles';
 import type { ProjectFs, TreeEntry } from './projectFs';
 import {
@@ -73,6 +79,8 @@ export class IpadProject {
   currentRel: string | null = null;
   currentContent = '';
   folderName = '';
+  private lastDiskContent: string | null = null;
+  private lastDiskCheckMs = 0;
 
   constructor(
     private readonly fs: ProjectFs,
@@ -350,6 +358,8 @@ export class IpadProject {
       const content = await this.fs.readText(rel);
       this.currentRel = rel;
       this.currentContent = content;
+      this.lastDiskContent = content;
+      this.lastDiskCheckMs = Date.now();
       const dir = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '';
       this.emit({ type: 'documentBaseUri', uri: dir });
       this.emit({ type: 'update', content });
@@ -368,16 +378,224 @@ export class IpadProject {
     return 'mac-only';
   }
 
+  /**
+   * Checks whether the active file changed on disk (e.g. Dropbox synced edits
+   * from the Mac while the iPad was asleep). If the local buffer is clean,
+   * seamlessly reloads the new text; if both sides diverged, emits a
+   * `syncConflict` event instead of clobbering either side.
+   */
+  async checkExternalSync(): Promise<'unchanged' | 'reloaded' | 'conflict'> {
+    if (!this.currentRel || saveRefusal(this.currentRel)) return 'unchanged';
+    let disk: string;
+    try {
+      disk = await this.fs.readText(this.currentRel);
+    } catch {
+      return 'unchanged';
+    }
+    this.lastDiskCheckMs = Date.now();
+    if (this.lastDiskContent === null || disk === this.lastDiskContent || disk === this.currentContent) {
+      this.lastDiskContent = disk;
+      return 'unchanged';
+    }
+    if (this.currentContent === this.lastDiskContent) {
+      this.currentContent = disk;
+      this.lastDiskContent = disk;
+      this.emit({ type: 'update', content: disk });
+      this.emit({ type: 'saveStatus', saved: true });
+      this.onFileMutated?.(this.currentRel, disk);
+      return 'reloaded';
+    }
+    this.emit({
+      type: 'syncConflict',
+      file: this.currentRel,
+      relPath: this.currentRel,
+      localContent: this.currentContent,
+      diskContent: disk,
+    });
+    return 'conflict';
+  }
+
   /** Store serializer output. Refuses derived and dot paths. Does not re-serialize. */
   async edit(content: string): Promise<void> {
     if (!this.currentRel) return;
     if (saveRefusal(this.currentRel)) return;
     const bytes = bytesForDisk(content);
     if (bytes === this.currentContent) return;
+
+    // Pre-write sync guard: if the file hasn't been checked recently, probe
+    // disk before writing so a stale iPad buffer cannot overwrite fresh Mac
+    // edits synced via Dropbox.
+    if (this.lastDiskContent !== null && Date.now() - this.lastDiskCheckMs > 5000) {
+      try {
+        const disk = await this.fs.readText(this.currentRel);
+        this.lastDiskCheckMs = Date.now();
+        if (disk !== this.lastDiskContent && disk !== bytes) {
+          this.currentContent = bytes;
+          this.emit({
+            type: 'syncConflict',
+            file: this.currentRel,
+            relPath: this.currentRel,
+            localContent: bytes,
+            diskContent: disk,
+          });
+          return;
+        }
+      } catch {
+        /* file may not exist yet; proceed with write */
+      }
+    }
+
     await this.fs.writeText(this.currentRel, bytes);
     this.currentContent = bytes;
+    this.lastDiskContent = bytes;
+    this.lastDiskCheckMs = Date.now();
     this.onFileMutated?.(this.currentRel, bytes);
     this.emit({ type: 'saveStatus', saved: true });
+  }
+
+  async listCloudConflicts(): Promise<Array<CloudConflictInfo & { originalExists: boolean }>> {
+    let rels: string[] = [];
+    try {
+      rels = await this.collectFiles('');
+    } catch {
+      return [];
+    }
+    const found = scanCloudConflicts(rels);
+    const out: Array<CloudConflictInfo & { originalExists: boolean }> = [];
+    for (const info of found) {
+      const originalExists = await this.fs.exists(info.originalRel).catch(() => false);
+      out.push({ ...info, originalExists });
+    }
+    return out;
+  }
+
+  async readCloudConflict(conflictRel: string): Promise<{
+    info: CloudConflictInfo & { originalExists: boolean };
+    originalContent: string;
+    conflictContent: string;
+  } | null> {
+    const parsed = parseCloudConflict(conflictRel);
+    if (!parsed || saveRefusal(parsed.conflictRel) || saveRefusal(parsed.originalRel)) return null;
+    let conflictContent: string;
+    try {
+      conflictContent = await this.fs.readText(parsed.conflictRel);
+    } catch {
+      return null;
+    }
+    const originalExists = await this.fs.exists(parsed.originalRel).catch(() => false);
+    let originalContent = '';
+    if (this.currentRel === parsed.originalRel) {
+      originalContent = this.currentContent;
+    } else if (originalExists) {
+      try {
+        originalContent = await this.fs.readText(parsed.originalRel);
+      } catch {
+        originalContent = '';
+      }
+    }
+    return {
+      info: { ...parsed, originalExists },
+      originalContent,
+      conflictContent,
+    };
+  }
+
+  private async archiveConflictVersion(sourceRel: string, baseName: string, content: string): Promise<string | undefined> {
+    if (!sourceRel.toLowerCase().endsWith('.typ')) return undefined;
+    let candidate = baseName;
+    let rel = versionFileRel(sourceRel, candidate);
+    let suffix = 2;
+    while (rel && await this.fs.exists(rel).catch(() => false) && suffix < 100) {
+      candidate = `${baseName}_${suffix}`;
+      rel = versionFileRel(sourceRel, candidate);
+      suffix += 1;
+    }
+    if (!rel) return undefined;
+    await this.fs.writeText(rel, content);
+    return rel;
+  }
+
+  async resolveCloudConflict(opts: {
+    conflictRel: string;
+    action: 'keep-original' | 'use-conflict' | 'save-as-version';
+    saveBackupVersion?: boolean;
+  }): Promise<{ ok: boolean; archivedVersionRel?: string; error?: string }> {
+    const detail = await this.readCloudConflict(opts.conflictRel);
+    if (!detail) return { ok: false, error: 'Konfliktkopie nicht gefunden.' };
+    const versionBase = conflictVersionName(detail.info);
+    try {
+      if (opts.action === 'save-as-version' || opts.action === 'keep-original') {
+        const archived = (opts.action === 'save-as-version' || opts.saveBackupVersion !== false)
+          ? await this.archiveConflictVersion(detail.info.originalRel, versionBase, detail.conflictContent)
+          : undefined;
+        await this.fs.remove(detail.info.conflictRel);
+        this.emit({ type: 'filetreeChanged' });
+        this.emit({ type: 'cloudConflictsChanged' });
+        return { ok: true, archivedVersionRel: archived };
+      }
+
+      // action === 'use-conflict'
+      const base = detail.info.originalRel.split('/').pop() ?? detail.info.originalRel;
+      if (base === 'style.typ') {
+        return { ok: false, error: 'style.typ bleibt auf dem iPad unangetastet. Bitte als Version ablegen oder am Mac auflösen.' };
+      }
+      const archived = detail.info.originalExists && opts.saveBackupVersion !== false
+        ? await this.archiveConflictVersion(detail.info.originalRel, `Vor_${versionBase}`, detail.originalContent)
+        : undefined;
+      await this.fs.writeText(detail.info.originalRel, detail.conflictContent);
+      await this.fs.remove(detail.info.conflictRel);
+      if (this.currentRel === detail.info.originalRel) {
+        this.currentContent = detail.conflictContent;
+        this.lastDiskContent = detail.conflictContent;
+        this.lastDiskCheckMs = Date.now();
+        this.emit({ type: 'update', content: detail.conflictContent });
+        this.emit({ type: 'saveStatus', saved: true });
+      }
+      this.onFileMutated?.(detail.info.originalRel, detail.conflictContent);
+      this.emit({ type: 'filetreeChanged' });
+      this.emit({ type: 'cloudConflictsChanged' });
+      return { ok: true, archivedVersionRel: archived };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  }
+
+  async resolveLiveConflict(opts: {
+    action: 'use-disk' | 'keep-local' | 'save-both';
+    diskContent?: string;
+  }): Promise<{ ok: boolean; archivedVersionRel?: string; error?: string }> {
+    if (!this.currentRel) return { ok: false, error: 'Keine aktive Datei.' };
+    const rel = this.currentRel;
+    const diskText = typeof opts.diskContent === 'string'
+      ? opts.diskContent
+      : await this.fs.readText(rel).catch(() => '');
+    const now = new Date();
+    const stamp = `${now.getFullYear()}_${String(now.getMonth() + 1).padStart(2, '0')}_${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
+    try {
+      let archivedVersionRel: string | undefined;
+      if (opts.action === 'use-disk') {
+        archivedVersionRel = await this.archiveConflictVersion(rel, `Lokal_vor_Sync_${stamp}`, this.currentContent);
+        this.currentContent = diskText;
+        this.lastDiskContent = diskText;
+        this.lastDiskCheckMs = Date.now();
+        this.emit({ type: 'update', content: diskText });
+        this.emit({ type: 'saveStatus', saved: true });
+        this.onFileMutated?.(rel, diskText);
+      } else {
+        if (opts.action === 'save-both') {
+          archivedVersionRel = await this.archiveConflictVersion(rel, `Extern_Sync_${stamp}`, diskText);
+        }
+        await this.fs.writeText(rel, this.currentContent);
+        this.lastDiskContent = this.currentContent;
+        this.lastDiskCheckMs = Date.now();
+        this.emit({ type: 'saveStatus', saved: true });
+        this.onFileMutated?.(rel, this.currentContent);
+      }
+      this.emit({ type: 'filetreeChanged' });
+      return { ok: true, archivedVersionRel };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
   }
 
   async writeTextFile(rel: string, content: string): Promise<void> {
@@ -660,9 +878,13 @@ export class IpadProject {
     this.onFileMutated?.(source, next.live);
     if (this.currentRel === source) {
       this.currentContent = next.live;
+      this.lastDiskContent = next.live;
+      this.lastDiskCheckMs = Date.now();
       this.emit({ type: 'update', content: next.live });
     } else if (this.currentRel === versionRel) {
       this.currentContent = next.version;
+      this.lastDiskContent = next.version;
+      this.lastDiskCheckMs = Date.now();
       this.emit({ type: 'update', content: next.version });
     }
     this.emit({ type: 'filetreeChanged' });
@@ -705,6 +927,8 @@ export class IpadProject {
     const open = result.files.find((file) => file.rel === this.currentRel);
     if (open) {
       this.currentContent = open.content;
+      this.lastDiskContent = open.content;
+      this.lastDiskCheckMs = Date.now();
       this.emit({ type: 'update', content: open.content });
     }
     for (const file of result.files) {
@@ -723,6 +947,8 @@ export class IpadProject {
     if (result.undone && result.rel && result.content !== null) {
       if (this.currentRel === result.rel) {
         this.currentContent = result.content;
+        this.lastDiskContent = result.content;
+        this.lastDiskCheckMs = Date.now();
         this.emit({ type: 'update', content: result.content });
       }
       this.onFileMutated?.(result.rel, result.content);

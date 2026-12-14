@@ -67,8 +67,40 @@ export const app = {
   // other version was kept as a snapshot, so this is a hint, not an error.
   overwroteExternalChange: (file: string): string =>
     file
-      ? `${file} was changed elsewhere while you were editing. Your version was saved; the other one is under History ▸ AI changes.`
-      : 'A file was changed elsewhere while you were editing. Your version was saved; the other one is under History ▸ AI changes.',
+      ? `${file} was changed elsewhere while you were editing. Your version was saved; the other one is under History ▸ Auto & AI.`
+      : 'A file was changed elsewhere while you were editing. Your version was saved; the other one is under History ▸ Auto & AI.',
+
+  // Cloud-sync / Dropbox conflicts
+  liveSyncConflictBanner: (file: string): string =>
+    `${file} changed externally (e.g. via Dropbox) while you have unsaved edits.`,
+  cloudConflictsBanner: (count: number): string =>
+    count === 1
+      ? '1 cloud conflict copy (Dropbox/Sync) found in this project.'
+      : `${count} cloud conflict copies (Dropbox/Sync) found in this project.`,
+  conflictReviewBtn: 'Compare',
+  conflictDialogTitle: 'Review sync conflict',
+  conflictLiveSubtitle: (file: string): string =>
+    `${file} has both local and external edits. Choose how to proceed — nothing will be lost.`,
+  conflictFileSubtitle: (original: string, conflict: string): string =>
+    `Comparing ${original} (current) with ${conflict} (conflict copy).`,
+  conflictCurrentLabel: 'Current version (this device)',
+  conflictIncomingLabel: 'External version (sync)',
+  conflictIdentical: 'Both versions have identical content.',
+  conflictDiffStats: (added: number, removed: number): string =>
+    `+${added} / −${removed} lines`,
+  conflictCollapsedLines: (count: number): string =>
+    `… ${count} unchanged lines …`,
+  conflictKeepLocal: 'Keep mine',
+  conflictUseExternal: 'Use external',
+  conflictSaveBoth: 'Keep both (as version)',
+  conflictKeepOriginal: 'Keep current',
+  conflictUseCopy: 'Use conflict copy',
+  conflictMoveToVersions: 'Archive as version',
+  conflictBackupHint: 'The other version is automatically archived safely under Versions.',
+  conflictResolvedSaved: (versionRel?: string): string =>
+    versionRel
+      ? `Conflict resolved. Safety copy saved to ${versionRel}.`
+      : 'Conflict resolved.',
 };
 
 export type AppMessages = typeof app;

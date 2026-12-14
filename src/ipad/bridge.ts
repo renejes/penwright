@@ -257,6 +257,38 @@ export class IpadHost {
         return this.triggerCompile();
       case 'export:pdf':
         return this.exportPdf();
+      case 'sync:listConflicts':
+        return this.project?.listCloudConflicts() ?? [];
+      case 'sync:readConflict':
+        return this.project?.readCloudConflict(String(args[0] ?? '')) ?? null;
+      case 'sync:resolveConflict': {
+        const opts = (args[0] ?? {}) as {
+          conflictRel?: string;
+          action?: 'keep-original' | 'use-conflict' | 'save-as-version';
+          saveBackupVersion?: boolean;
+        };
+        if (!this.project || !opts.conflictRel || !opts.action) {
+          return { ok: false, error: 'Missing parameters.' };
+        }
+        return this.project.resolveCloudConflict({
+          conflictRel: opts.conflictRel,
+          action: opts.action,
+          saveBackupVersion: opts.saveBackupVersion,
+        });
+      }
+      case 'sync:resolveLiveConflict': {
+        const opts = (args[0] ?? {}) as {
+          action?: 'use-disk' | 'keep-local' | 'save-both';
+          diskContent?: string;
+        };
+        if (!this.project || !opts.action) {
+          return { ok: false, error: 'Missing parameters.' };
+        }
+        return this.project.resolveLiveConflict({
+          action: opts.action,
+          diskContent: opts.diskContent,
+        });
+      }
       case 'project:search': {
         const opts = (args[0] ?? {}) as Partial<IpadSearchOptions>;
         if (!this.project) return { files: [], totalMatches: 0, truncated: false };
@@ -514,6 +546,19 @@ export class IpadHost {
     }
   }
 
+  async onForeground(): Promise<void> {
+    if (!this.project) return;
+    const status = await this.project.checkExternalSync();
+    if (status === 'reloaded') {
+      this.notice(
+        this.locale() === 'de'
+          ? 'Kapitel aus Cloud-Sync aktualisiert.'
+          : 'Chapter updated from cloud sync.',
+      );
+    }
+    this.emit({ type: 'cloudConflictsChanged' });
+  }
+
   private async triggerCompile(): Promise<{ ok: boolean; error?: string }> {
     const source = this.compileSource();
     if (!source) return { ok: false, error: 'Kein Projekt geöffnet.' };
@@ -682,5 +727,11 @@ export function installIpadHost(): IpadHost {
     },
   };
   (window as unknown as { electronAPI: typeof api }).electronAPI = api;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void host.onForeground();
+  });
+  window.addEventListener('focus', () => {
+    void host.onForeground();
+  });
   return host;
 }
