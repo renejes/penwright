@@ -6,6 +6,7 @@
    * Typography, layout and design live in the Design sidebar tab.
    */
 
+  import { onMount } from 'svelte';
   import type { DocumentSettings } from '../lib/messages';
   import { t, i18nState, setLocale } from '@shared/i18n/store.svelte';
 
@@ -37,6 +38,37 @@
   $effect(() => {
     local = { ...settings };
   });
+
+  // Global auto-backup & AI-snapshot retention (same store as ProjectPanel).
+  interface BackupConfig {
+    intervalSec: number;
+    maxCount: number;
+    maxAiSnapshots: number;
+  }
+  let backupConfig = $state<BackupConfig>({ intervalSec: 30, maxCount: 30, maxAiSnapshots: 20 });
+  let backupLoaded = $state(false);
+
+  const api = (window as unknown as {
+    electronAPI?: { invoke(channel: string, ...args: unknown[]): Promise<unknown> };
+  }).electronAPI;
+
+  onMount(() => {
+    void api?.invoke('project:getBackupConfig').then((cfg) => {
+      if (cfg && typeof cfg === 'object') {
+        const c = cfg as Partial<BackupConfig>;
+        backupConfig = {
+          intervalSec: typeof c.intervalSec === 'number' ? c.intervalSec : 30,
+          maxCount: typeof c.maxCount === 'number' ? c.maxCount : 30,
+          maxAiSnapshots: typeof c.maxAiSnapshots === 'number' ? c.maxAiSnapshots : 20,
+        };
+      }
+      backupLoaded = true;
+    }).catch(() => { backupLoaded = true; });
+  });
+
+  function saveBackupConfig() {
+    void api?.invoke('project:setBackupConfig', { ...backupConfig });
+  }
 
   // App / interface language. Global (not part of the per-document settings) —
   // applied + persisted immediately via the i18n store.
@@ -102,6 +134,8 @@
     </div>
 
     <div class="settings-body">
+      <div class="settings-group-label">{t().settings.appGroup}</div>
+
       <div class="settings-section">
         <h3>{t().settings.interfaceSection}</h3>
 
@@ -116,7 +150,56 @@
         <p class="settings-hint">{t().settings.interfaceLanguageHint}</p>
       </div>
 
+      <div class="settings-section">
+        <h3>{t().settings.previewSection}</h3>
+
+        <label class="settings-field">
+          <span>{t().settings.previewModeLabel}</span>
+          <select value={previewMode} onchange={onPreviewModeSelect}>
+            <option value="auto">{t().settings.previewModeAuto}</option>
+            <option value="manual">{t().settings.previewModeManual}</option>
+          </select>
+        </label>
+        <p class="settings-hint">{t().settings.previewModeHint}</p>
+      </div>
+
+      {#if backupLoaded}
+      <div class="settings-section">
+        <h3>{t().settings.backupSection}</h3>
+
+        <label class="settings-field">
+          <span>{t().backup.intervalLabel}</span>
+          <select bind:value={backupConfig.intervalSec} onchange={saveBackupConfig}>
+            <option value={10}>{t().backup.intervalEvery10Sec}</option>
+            <option value={30}>{t().backup.intervalEvery30Sec}</option>
+            <option value={60}>{t().backup.intervalEveryMinute}</option>
+            <option value={300}>{t().backup.intervalEvery5Min}</option>
+          </select>
+        </label>
+
+        <label class="settings-field">
+          <span>{t().backup.maxCountLabel}</span>
+          <select bind:value={backupConfig.maxCount} onchange={saveBackupConfig}>
+            <option value={10}>{t().backup.maxCountOption(10)}</option>
+            <option value={30}>{t().backup.maxCountOption(30)}</option>
+            <option value={100}>{t().backup.maxCountOption(100)}</option>
+            <option value={1000}>{t().backup.maxCountUnlimited}</option>
+          </select>
+        </label>
+
+        <label class="settings-field">
+          <span>{t().backup.maxAiSnapshotsLabel}</span>
+          <select bind:value={backupConfig.maxAiSnapshots} onchange={saveBackupConfig}>
+            <option value={10}>{t().backup.maxCountOption(10)}</option>
+            <option value={20}>{t().backup.maxCountOption(20)}</option>
+            <option value={50}>{t().backup.maxCountOption(50)}</option>
+          </select>
+        </label>
+      </div>
+      {/if}
+
       {#if hasProject}
+      <div class="settings-group-label settings-group-doc">{t().settings.documentGroup}</div>
       <!-- eslint-disable-next-line svelte/no-at-html-tags -->
       <p class="settings-intro">{@html t().settings.intro}</p>
 
@@ -146,19 +229,6 @@
         </label>
       </div>
       {/if}
-
-      <div class="settings-section">
-        <h3>{t().settings.previewSection}</h3>
-
-        <label class="settings-field">
-          <span>{t().settings.previewModeLabel}</span>
-          <select value={previewMode} onchange={onPreviewModeSelect}>
-            <option value="auto">{t().settings.previewModeAuto}</option>
-            <option value="manual">{t().settings.previewModeManual}</option>
-          </select>
-        </label>
-        <p class="settings-hint">{t().settings.previewModeHint}</p>
-      </div>
     </div>
 
     <div class="settings-footer">
@@ -173,6 +243,19 @@
 </div>
 
 <style>
+  .settings-group-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--accent, #c2410c);
+    margin: 0 0 10px 0;
+  }
+  .settings-group-doc {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid #e5e7eb;
+  }
   .settings-intro {
     margin: 0 0 16px 0;
     padding: 10px 12px;

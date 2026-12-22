@@ -12,15 +12,14 @@ Penwright Desktop is a standalone WYSIWYG editor for **writing and designing** [
 
 Typical use: academic theses, books, reports, design-grade magazines. The same app covers the sentence and the page.
 
-Penwright is one of three apps that **fit together, and each also works on its own:**
+Penwright is part of a small suite — two apps that **fit together, and each also works on its own:**
 
 | App | What it is for |
 |---|---|
 | **[apROPos](https://github.com/renejes/apropos)** | Transparent AI research: sources, provenance, synthesis matrix, sign-off. Syncs `references.bib` (with linked PDFs, no copy) and `apropos-dossier.md` straight into your Penwright project — without Zotero. |
-| **[Easy Writing](https://github.com/renejes/easy-writing)** | The manuscript. A folder is the project; you write Markdown/MDX with `[@citekey]` and footnotes. No layout studio. |
-| **Penwright** (this app) | Typesetting and design. Open a Typst project, or an Easy Writing folder, and shape the page. |
+| **Penwright** (this app) | Writing, typesetting and design on Typst — on the Mac, and for writing on the iPad. |
 
-Open any of them alone. Used together: research → write in Easy Writing → open that folder here and design. Penwright does **not** rewrite the manuscript (`[@key]` stays `[@key]`). Wording changes belong back in Easy Writing.
+Open either alone. Used together: research → write, cite, and typeset here.
 
 **AI via MCP.** Penwright ships a standalone **MCP server with 65 tools** for **Antigravity**, **Claude Desktop**, **Claude Code**, **Cursor IDE**, or **Codex**. Work with whichever AI host you already prefer — no vendor lock-in and no second chat inside the editor.
 
@@ -59,18 +58,18 @@ To stop working on a project without quitting the app, use **File -> Close Proje
 +--------------------------------------------------------------+
 |                         (Title bar)                           |
 +------------------------------+-------------------------------+
-|[Files Outline Chapters       | ＋ B I U S  H1 H2 H3  bul Link|  Top bar:
-| Project Comments]            |                              |  nav tabs + toolbar
+|[Document  Comments  History] | ＋ B I U S  H1 H2 H3  bul Link|  Top bar:
+|                              |                              |  3 nav tabs + toolbar
 +------+-------------------------------+-----------------------+
 |      |  [main.typ] [refs.bib]        |                       |
 | Side-|  WYSIWYG Editor               |   Preview Panel       |
-| bar  |  ------------------------------|   (live PDF, full     |
-|      |  Chat (optional, editor-wide) |    height)            |
+| bar  |                               |   (live PDF, full     |
+|      |                               |    height)            |
 +------+-------------------------------+-----------------------+
-| [Project][Preview]  Chapter Look ▾  1,247 words · …  DE |
+| [Document][Preview] Chapter Look ▾  1,247 words · …  DE |
 +--------------------------------------------------------------+
 ```
-The **navigation tabs** (Files / Outline / Chapters / Project / Comments) sit in the top bar; clicking one shows that panel, clicking the active one collapses the sidebar. The **＋ button** on the left of the toolbar opens the insert menu (see [Inserting content](#inserting-content---button--and-)). The **status bar centre** is the contextual **Look** control (Chapter Look / Global-Look / Look — see [the Look model](#design--the-look-model)). There is no separate "Design" tab — design lives in `style.typ` and the status bar.
+The **three navigation tabs** (**Document** / **Comments** / **History**) sit in the top bar; clicking one shows that panel, clicking the active one collapses the sidebar. The **＋ button** on the left of the toolbar opens the insert menu (see [Inserting content](#inserting-content---button--and-)). The **status bar centre** is the contextual **Look** control (Chapter Look / Global-Look / Look — see [the Look model](#design--the-look-model)). There is no separate "Design" tab — design lives in `style.typ` and the status bar.
 
 **Interface language (English / German):** Penwright picks your OS language on first launch. Switch it anytime with the small **DE/EN toggle** at the right of the status bar, or under **Document → Document Settings → Interface**. (This is the *app* language — separate from a document's text language, which is `#set text(lang: …)`.)
 
@@ -108,11 +107,11 @@ All panels are resizable by dragging their edges.
 
 All project-level and document-level actions live in the **native menu bar** (top of the screen on macOS, top of the window on Windows / Linux). Five top-level menus:
 
-- **File** — New Project (`Cmd+N`), Open Project (`Cmd+O`), Close Project (`Cmd+Shift+W`), **Save Project as Preset…**, Save (`Cmd+S`), Save As (`Cmd+Shift+S`), Export PDF / DOCX, **Export to Web (HTML)**, Import Markdown, Link Zotero Library, Open Sources Folder, Add Citation Manually
+- **File** — New Project (`Cmd+N`), Open Project (`Cmd+O`), Close Project (`Cmd+Shift+W`), **Save Project as Preset…**, Save (`Cmd+S`), Save As (`Cmd+Shift+S`), Export PDF / DOCX, Import Markdown, Link Zotero Library, Open Sources Folder, Add Citation Manually
 - **Edit** — Undo / Redo / Cut / Copy / Paste / Select All, Find & Replace (`Cmd+F`), **Find in Project…** (`Cmd+Shift+F`), **Add Comment** (`Cmd+Alt+M`), **Insert Reference…** (`Cmd+Alt+L`), Undo AI Edit
 - **View** — Toggle Sidebar (`Cmd+Alt+B`), Toggle Preview (`Cmd+Shift+P`), plus standard window/zoom roles
-- **Document** — Document Settings (**interface language** + document language + bibliography style; the document's Look lives in `style.typ`), Merge Document, Split into Chapters, Open as Typst Source, Ensure Bibliography
-- **Help** — Show Introduction, User Guide, Keyboard Shortcuts (`Cmd+/`), Report Issue, **MCP Connection…**, **Connect to Claude Desktop…**, **Open Crash Reports** (opens `<userData>/crash-reports/` in Finder); About on Windows / Linux
+- **Document** — Settings (**App**: interface language, auto/manual preview, auto-backups · **Document**: language, bibliography style; the document's Look lives in `style.typ`), Merge Document, Split into Chapters, Open as Typst Source, Ensure Bibliography
+- **Help** — Show Introduction, User Guide, Keyboard Shortcuts (`Cmd+/`), Report Issue, **MCP Connection…** (Antigravity, Claude Desktop, Claude Code, Cursor, JSON), **Open Crash Reports** (opens `<userData>/crash-reports/` in Finder); About on Windows / Linux
 
 In-text content insertions (image, table, math, citation, divider, page break, etc.) are reachable three ways: the **＋ Insert** button on the left of the toolbar, **slash commands** (type `/` in the editor — see below), or `@` for citations & references.
 
@@ -287,34 +286,25 @@ In the **Look designer** (double-click `style.typ`) -> **“Import from preset�
 
 ## Sidebar
 
-The sidebar has five tabs:
+The sidebar has **three clear tabs**:
 
-### Files
-- Recursive file tree, Back button, **New Folder** (inline input — Enter saves, Esc cancels), **Add Asset** (file picker that copies into `assets/`)
-- Empty folders like `assets/` and `sources/` stay visible so you always see where to drop things
-- `.claude/` folder visible for skills; `.git/` and `.penwright/` are hidden
-- Images from `assets/` are draggable into the editor
-- Right-click -> "Open in New Tab"
+### 1. Document (Outline · Chapters · Files)
+Combines document structure and files in three collapsible sections:
 
-### Outline
-- Live heading hierarchy (H1 -> H2 -> H3), click navigates to the heading
-- **Drag to reorder:** grab a heading row and drop it above or below another — the whole section (heading plus everything down to the next heading of equal or higher rank) moves with it. A blue 2 px line shows the drop target. Single-file only; cross-file chapter reordering still happens in the **Chapters** tab.
-- **Find backlinks:** hovering over a heading reveals a small **↪** arrow on the right — click it to find every place in the project where that heading is mentioned (see [Backlinks](#backlinks--where-else-is-this-mentioned))
+- **Outline:** live heading hierarchy (H1 -> H2 -> H3), click to navigate, **drag to reorder** an entire section, and hover **↪** to find backlinks across the project.
+- **Chapters (`#include`):** shown automatically for multi-chapter projects — arrows to reorder, `×` to remove, `+ Add Chapter`. Chapter looks live in the status bar (`Chapter Look ▾` + `✎`).
+- **Files & Assets:** recursive file tree, **New Folder**, **Add Asset** (copies into `assets/`), empty folders (`assets/`, `sources/`) stay visible, images draggable into the editor, right-click → "Open in New Tab".
 
-### Chapters (Include manager)
-- `#include` statements, arrows to reorder (instant UI update), x to remove, + Add Chapter
-- The chapter's **Look** is no longer set here — it lives in the **status bar** while you edit the chapter (Chapter Look ▾ + the **✎** editor). See [the Look model](#design--the-look-model).
-
-### Project
-This tab unifies **manual chapter versions**, **auto-backups**, and **AI undo** in one place via a two-tab switcher (**Versions | Auto & AI**). See **[Versions & Auto-Backup](#versions--auto-backup)**. In short:
-- **Versions** — save a named copy of the `.typ` file in the active tab under `versions/`; each version has a **⋮** menu (Read, Edit, Make main, Rename, Delete)
-- **Auto & AI** — undo recent AI edits across the whole project in one click and restore automatic multi-file backups (restoring automatically saves a safety backup of your current state first)
-
-### Comments
+### 2. Comments
 - Lists every comment for the **current file** or **the whole project** (toggle at the top of the panel)
 - Per entry: anchor preview (italic, click jumps to the spot in the editor), body textarea (auto-saves shortly after you stop typing), resolved checkmark, delete
 - Resolved comments are hidden by default; the "Show resolved" checkbox brings them back
 - Full workflow: see the **[Comments & Notes](#comments--notes)** section below
+
+### 3. History
+This tab unifies **manual chapter versions**, **auto-backups**, and **AI undo** in one place via a two-tab switcher (**Versions | Auto & AI**). See **[Versions & Auto-Backup](#versions--auto-backup)**. In short:
+- **Versions** — save a named copy of the `.typ` file in the active tab under `versions/`; each version has a **⋮** menu (Read, Edit, Make main, Rename, Delete)
+- **Auto & AI** — undo recent AI edits across the whole project in one click and restore automatic multi-file backups (restoring automatically saves a safety backup of your current state first)
 
 > **Note:** there is no longer a "Design" sidebar tab. Design now lives **where it applies** — open `style.typ` for the whole-document Look, use the status-bar control for a chapter's Look, or right-click → **"Pin selection for AI (MCP)"** for a single spot with your MCP agent. See [the Look model](#design--the-look-model).
 
@@ -322,9 +312,9 @@ This tab unifies **manual chapter versions**, **auto-backups**, and **AI undo** 
 
 ## Find in Project
 
-For **searching and replacing across all chapters at once**, Penwright has a separate project-wide search, distinct from the in-file search (`Cmd+F`).
+Single-chapter search (`Cmd+F`) and project-wide search (`Cmd+Shift+F`) are linked via a **Chapter | Project** scope switcher that carries your current query across both directions.
 
-**Open:** `Cmd+Shift+F` or menu **Edit -> Find in Project…**
+**Open:** `Cmd+Shift+F`, menu **Edit -> Find in Project…**, or click **Project** in the search bar
 
 **Features:**
 - Live search, debounced ~ 200 ms
@@ -498,13 +488,6 @@ The editor and the PDF preview zoom independently, from 50 % to 200 % in 10 % st
 
 ## Import & Export
 
-### Easy Writing MDX project
-- **File → Open Project…** and pick the folder Easy Writing exported (not a single flattened file).
-- Penwright recognises `project.yaml`, loads `chapters` in that order (or `index.mdx` for a blog), and typesets from the `.mdx`.
-- The manuscript stays 1:1: `[@citekey]` / `[@citekey, p. 12]` are not flattened into `(Author, Year)`, Pandoc footnotes `[^id]` keep their wording, `<Figure … />` keeps caption and alt, the `.bib` is left alone.
-- Layout and typography live in the Design panel / AI design tools (`style.typ`). They must not rewrite the `.mdx`.
-- **File → Import Markdown…** is the older single-file path (writes a new `.typ`). Do not use it on an Easy Writing folder copy.
-
 ### Markdown import
 - **File -> Import Markdown…**
 - Converts: headings, bold/italic, links, images, lists, code blocks, blockquotes, Pandoc citations, footnotes, GFM tables, `<Figure />`
@@ -518,7 +501,7 @@ The editor and the PDF preview zoom independently, from 50 % to 200 % in 10 % st
 ### Export dialog
 
 For multi-chapter projects, **File -> Export PDF** or **Export DOCX** opens a dialog where you can:
-- Switch the **Format** between PDF, DOCX and Web (HTML) with a single click. Picking Web reveals two more choices: whether the issue becomes one long page or one page per chapter, and whether images are embedded in the HTML or copied beside it
+- Switch the **Format** between PDF and DOCX with a single click
 - **Tick which chapters** to include — every chapter shows its first H1 as the title
 - Toggle the **Bibliography** in/out
 - Use **All / None** shortcuts for the chapter list
@@ -561,35 +544,6 @@ The DOCX is produced with real Word styles and now covers the rich academic cons
 - TOC and bibliography headings are localized to the document language (DE/EN/FR/ES/IT/PT/NL)
 - **What is intentionally dropped:** pure page-design code — full-bleed layouts, magazine openers, multi-column spreads, drop caps and other visual-only Typst — has no Word equivalent, so it is *skipped* rather than dumped as monospace source. For design-driven output the deliverable is PDF; **DOCX is the manuscript format** (prose, structure, figures, math, tables, footnotes, references).
 
-### Web export (HTML) — the Editorial Web Pack
-
-**Print *and* web from one source.** Export your document — or a whole magazine — as self-contained, responsive HTML you can put on the web. The same manuscript that becomes your print PDF becomes a live web page, with no second edit.
-
-**Do it:** **File → Export to Web (HTML)…**, then pick a folder — Penwright writes a small bundle there.
-
-**Two shapes, auto-detected from your document:**
-- A **regular document** (thesis, report, paper) → **one self-contained page** (`index.html`), plus `fragment.html` (just the article, to embed elsewhere), a neutral `meta.json`, and an `assets/` folder for images.
-- A **magazine** (a cover page, or two or more article openers) → a **mini-website**: an issue **index** (the cover + a clickable table of contents) and **one page per article**, each with a "‹ back to contents" link and previous/next navigation. Every article gets its own file, so a single article is shareable on its own.
-
-**What carries across** — everything that means something, not just prose:
-- headings, lists, quotes, code
-- **figures** and **tables** with automatic "Figure N" / "Table N" captions
-- **math** — display equations are rendered to crisp, scalable inline SVG by the bundled Typst (no blurry raster, no external math library)
-- **cross-references** — `@fig:x` becomes "Figure 1", `@sec:y` becomes "Section 2.1", linked to the target on the page
-- **citations** — grouped and formatted like the PDF (`(Bender et al., 2021; …)`, or `[1, 2]` for numeric styles) and linked into the bibliography
-- **footnotes** — numbered, collected into an endnotes section at the foot of the article with "↩" back-links
-- **bibliography** — an APA-shaped "References" section, each entry anchored so citations link straight to it
-- the **magazine design** — drop caps, pull-quotes, callouts, multi-column sections, margin notes, article openers, and the cover — as real, responsive web design; your colours and fonts come from the same design tokens as the PDF, and justified body text carries over
-
-**It's a re-interpretation, not a screenshot of the PDF.** The web is one reflowing column, so print-only geometry is *translated*, not copied: a full-bleed opener or a double-page image becomes a full-width web hero; margin notes sit in an outer column on wide screens and fold inline on a phone; multi-column sections collapse to a single column on mobile.
-
-**Framework-agnostic on purpose** — the output makes no assumptions about where it goes:
-- the article carries its own **scoped CSS**, prefixed so it never collides with a host site's styles
-- `fragment.html` is just the `<article>` — drop it into Astro, WordPress, Ghost, a static-site generator or your own CMS
-- `index.html` is a standalone page you can host as a plain file
-- `meta.json` is neutral metadata (title, language, and — for a magazine — the list of articles)
-- images are copied into `assets/` with relative links
-
 ---
 
 ## Design — the "Look" model
@@ -598,7 +552,7 @@ Penwright decouples writing from design. You design **where it applies** — thr
 
 - **Whole document → open `style.typ`.** Double-clicking `style.typ` in the Files tree (or the **✦ Look** control in the centre of the status bar) opens the **visual Look designer** — not the raw generated code. Themes, palette, fonts, scale, layout, headings, elements, custom code. Every project has a `style.typ`.
 - **One chapter → the status bar.** While editing a chapter, the centre of the status bar shows **Chapter Look ▾** — pick a magazine rubric (Feature / Interview / Essay / …). The **✎** button opens a full editor for that look (accent + primary colour, body/heading font, base size, leading, columns, H1–H3), with **"Apply to all chapters with this look"** vs **"Only this chapter"** (forks a chapter-unique variant). Page format, margins and running heads always stay document-wide.
-- **One spot → Chat.** Select a passage, right-click **Insert into Chat**, then describe what should happen there. Or just type in the chat with nothing marked — the agent picks the tools. The chat uses your Cursor account (Settings → Cursor).
+- **One spot → MCP agent.** Select a passage, right-click **Pin selection for AI (MCP)** — Penwright stores the exact anchor and design snapshot for `penwright_get_selection` so your MCP host (Antigravity, Claude Desktop, Claude Code, Cursor) can edit or style that exact spot.
 
 **Safe by design:** every design change — yours in the app, and the AI's over MCP — is compiled *before* it's committed. If a change wouldn't compile, it's rolled back and your last working look stays on screen; the document is never left broken. The Look designer has an **↩ Undo** for the last design change.
 
@@ -827,26 +781,21 @@ Over MCP (65 tools) the AI can:
 
 **The same guarantees you get in the app.** Every design change the AI makes is written to a staging copy, test-compiled, and only kept if the document still compiles — otherwise the project is put back exactly as it was and you are told why. Every file the AI overwrites gets its previous content saved first, into the same **AI changes** list you can step back through in History & Restore.
 
-**Two things deliberately have no tool, rather than failing silently:** editing an existing building block instance (the card and its form exist because *you* can't write Typst — the AI writes it directly), and the web export (that lives in **File → Export to Web (HTML)…**, and the export tools say so, so the AI points you at the menu).
+**One detail deliberately has no tool, rather than failing silently:** editing an existing building block instance via form (the card and its form exist because *you* can't write Typst — the AI writes Typst directly).
 
-### Setup: auto-discover wizard (macOS & Windows)
+### Setup: one-click MCP Connection dialog
 
-Penwright offers to connect Claude Desktop automatically — no JSON editing required. Requirements:
+Open **Help → MCP Connection…** — one unified dialog shows all supported AI hosts and their live status:
 
-- **Claude Desktop installed** at `/Applications/Claude.app` or `~/Applications/Claude.app` (macOS), or in the usual `%LOCALAPPDATA%` location (Windows)
+- **Antigravity:** installs the local Penwright plugin (`~/.gemini/config/plugins/penwright/`) in one click.
+- **Claude Desktop:** copies the bundled server binary to `~/Library/Application Support/Penwright/mcp-server/penwright-mcp` and merges `penwright` safely (with backup) into `claude_desktop_config.json`.
+- **Claude Code:** registers via `claude mcp add --scope user` (with `~/.claude.json` fallback).
+- **Cursor:** writes `penwright` globally to `~/.cursor/mcp.json`.
+- **Other hosts (Codex, etc.):** copy the ready-to-use `mcpServers` JSON snippet in one click.
 
-**Flow:**
+**Standalone:** the MCP server runs as an independent process, **decoupled from the Penwright app**. You can quit Penwright, keep using your AI host, open Penwright again later — the launch order is irrelevant.
 
-1. The wizard pops up a few seconds after launch (or via `Help → "Connect to Claude Desktop…"`)
-2. Click **"Connect now"**
-3. Behind the scenes:
-   - The server binary is copied from the .app bundle to `~/Library/Application Support/Penwright/mcp-server/penwright-mcp`
-   - `~/Library/Application Support/Claude/claude_desktop_config.json` gets a `Penwright` entry — any pre-existing MCP servers are preserved untouched, and a timestamped backup of your old config is written first
-4. **Restart Claude Desktop** — the Penwright tools appear automatically
-
-**Standalone:** the MCP server runs as an independent process, **decoupled from the Penwright app**. You can quit Penwright, keep using Claude, open Penwright again later — the launch order is irrelevant.
-
-**Idempotent:** running setup again is safe — no duplicate entry.
+**Idempotent:** running setup again is safe — no duplicate entry; on launch Penwright only refreshes hosts you have already configured.
 
 ### Setup: manual (Linux, or power users)
 
@@ -927,7 +876,7 @@ The full reference with parameter schemas, return shapes, and end-to-end workflo
 
 **Project & files (5)**
 
-- `penwright_set_project` — Set the active project directory; auto-detects `main.typ` / `document.typ`. Easy Writing folders (`project.yaml` + `.mdx`) are typeset from the manuscript without rewriting it. Call first.
+- `penwright_set_project` — Set the active project directory; auto-detects `main.typ` / `document.typ`. Call first if you need a different folder than the open project.
 - `penwright_list_files` — Return the project file tree (`.typ`, `.bib`, `.md`, `.yaml`, `.json`, `.pdf`, images).
 - `penwright_read_file` — Read a file from the project; text content as string, binaries as Base64.
 - `penwright_write_file` — Write content to a project file; creates parent directories as needed.
@@ -935,7 +884,7 @@ The full reference with parameter schemas, return shapes, and end-to-end workflo
 
 **Presets — ready-made project starters (2)**
 
-- `penwright_list_presets` — List all built-in presets (finished, designed projects with placeholder content) — `id` / `type` / `label` / `tagline`, optionally filtered by `type` (magazine, report, cookbook, portfolio, thesis …).
+- `penwright_list_presets` — List all built-in presets (11 curated designed projects with placeholder content, plus user presets) — `id` / `type` / `label` / `tagline`, optionally filtered by `type` (book, document, letter, magazine, paper, report, thesis).
 - `penwright_create_from_preset` — Create a new project from a preset: copies the whole folder (design + macros + assets + Lorem) and switches to its opening file. Prefer this over `create_project` when a designed starting point is wanted — magazine presets ship a different layout per chapter.
 
 **Document operations (5)**
@@ -1028,7 +977,7 @@ The structured design surface — the visual Look designer (open `style.typ`). W
 
 **Import & assets (2)**
 
-- `penwright_import_markdown` — Convert Markdown/MDX to Typst and write into a project file; inline markdown or `srcPath` to a `.md` / `.mdx` file. An Easy Writing folder is opened via `penwright_set_project`, not flattened here.
+- `penwright_import_markdown` — Convert Markdown/MDX to Typst and write into a project file; inline markdown or `srcPath` to a `.md` / `.mdx` file.
 - `penwright_add_image` — Import an image into `assets/` (content-hash dedup), build the Typst snippet (with optional caption + label → `#figure(…)`), and optionally insert it at an anchor.
 
 All file-touching tools route paths through `resolveInsideProject` — symlink-aware, blocks `../`-traversal. Anchor-based tools (`add_comment` / `insert_reference` / `add_footnote` / `add_image`) take an `afterText`/`anchor` plus an optional 1-based `occurrence` when the anchor appears multiple times — the agent never has to compute offsets.

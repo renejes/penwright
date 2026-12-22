@@ -6,9 +6,7 @@
   import SearchReplace from '../editor/components/SearchReplace.svelte';
   import ProjectSearchPanel from './components/ProjectSearchPanel.svelte';
   import WelcomeScreen from '../editor/components/WelcomeScreen.svelte';
-  import Sidebar from './components/Sidebar.svelte';
-  import OutlinePanel from './components/OutlinePanel.svelte';
-  import IncludesPanel from './components/IncludesPanel.svelte';
+  import DocumentPanel from './components/DocumentPanel.svelte';
   import ProjectPanel from './components/ProjectPanel.svelte';
   import CommentsPanel from './components/CommentsPanel.svelte';
   import DesignPanel from './components/DesignPanel.svelte';
@@ -23,7 +21,6 @@
   import CitationHoverCard from './components/CitationHoverCard.svelte';
   import ReferencePicker from './components/ReferencePicker.svelte';
   import CrashReportDialog from './components/CrashReportDialog.svelte';
-  import McpSetupWizard from './components/McpSetupWizard.svelte';
   import McpConnectionDialog from './components/McpConnectionDialog.svelte';
   import OnboardingWizard from './components/OnboardingWizard.svelte';
   import LookStatus from './components/LookStatus.svelte';
@@ -392,10 +389,7 @@
   type CrashReport = { content: string; filename: string; ts: number };
   let pendingCrash: CrashReport | null = $state(null);
 
-  // MCP setup wizard — auto-shown on first launch (or after MCP_SETUP_VERSION
-  // bumps); also opens via Help → "Mit Claude Desktop verbinden…".
-  let showMcpWizard = $state(false);
-  // MCP connection dialog (Cursor / Claude Code). Opens via Help → "MCP Connection…".
+  // Unified MCP connection dialog (Antigravity, Claude Desktop, Claude Code, Cursor, JSON).
   let showMcpConnection = $state(false);
   // First-run onboarding tour (shown once, tracked via `onboardingSeen`).
   let showOnboarding = $state(false);
@@ -462,7 +456,6 @@
     window.addEventListener('penwright:external-write-overwritten', onExternalWriteOverwritten as EventListener);
     window.addEventListener('penwright:sync-conflict', onSyncConflict as EventListener);
     window.addEventListener('penwright:cloud-conflicts-changed', onCloudConflictsChanged);
-    window.addEventListener('penwright:show-mcp-wizard', onShowMcpWizard);
     window.addEventListener('penwright:show-mcp-connection', onShowMcpConnection);
     window.addEventListener('penwright:show-onboarding', onShowOnboarding);
     window.addEventListener('penwright:mac-only', onMacOnly);
@@ -515,7 +508,10 @@
           const s = stored as Record<string, unknown>;
           if (typeof s.showSidebar === 'boolean') panelState.showSidebar = s.showSidebar;
           if (typeof s.showPreview === 'boolean') panelState.showPreview = s.showPreview;
-          if (typeof s.sidebarTab === 'string') panelState.sidebarTab = s.sidebarTab as typeof panelState.sidebarTab;
+          if (typeof s.sidebarTab === 'string') {
+            const raw = s.sidebarTab;
+            panelState.sidebarTab = (raw === 'git' || raw === 'comments') ? raw : 'files';
+          }
           if (typeof s.sidebarWidth === 'number') panelState.sidebarWidth = s.sidebarWidth;
           if (typeof s.previewWidth === 'number') panelState.previewWidth = s.previewWidth;
         }
@@ -812,6 +808,32 @@
   // dispatches `penwright:find-backlinks` with `{ query, wholeWord, caseSensitive }`.
   // We seed the project-search preset (consumed-once on panel mount) and
   // open the panel.
+  let chapterSearchSeed = $state('');
+
+  function switchSearchToProject(opts: { query: string; caseSensitive: boolean; wholeWord: boolean }) {
+    uiState.showSearch = false;
+    projectSearchPreset.query = opts.query;
+    projectSearchPreset.caseSensitive = opts.caseSensitive;
+    projectSearchPreset.wholeWord = opts.wholeWord;
+    if (uiState.showProjectSearch) {
+      uiState.showProjectSearch = false;
+      requestAnimationFrame(() => { uiState.showProjectSearch = true; });
+    } else {
+      uiState.showProjectSearch = true;
+    }
+  }
+
+  function switchSearchToChapter(query: string) {
+    uiState.showProjectSearch = false;
+    chapterSearchSeed = query;
+    if (uiState.showSearch) {
+      uiState.showSearch = false;
+      requestAnimationFrame(() => { uiState.showSearch = true; });
+    } else {
+      uiState.showSearch = true;
+    }
+  }
+
   function handleFindBacklinks(e: Event) {
     const detail = (e as CustomEvent<{ query: string; wholeWord?: boolean; caseSensitive?: boolean }>).detail;
     if (!detail?.query) return;
@@ -1241,10 +1263,6 @@
 
   // Hoisted (named) handlers for the listeners onDestroy must remove —
   // anonymous closures can't be passed to removeEventListener.
-  function onShowMcpWizard() {
-    if (isIpadHost()) { macOnlyHint = t().app.macOnly; return; }
-    showMcpWizard = true;
-  }
   function onShowMcpConnection() {
     if (isIpadHost()) { macOnlyHint = t().app.macOnly; return; }
     showMcpConnection = true;
@@ -1302,7 +1320,6 @@
     window.removeEventListener('penwright:cloud-conflicts-changed', onCloudConflictsChanged);
     window.removeEventListener('penwright:project-closed', onProjectClosed as EventListener);
     window.removeEventListener('penwright:preview-jump', handlePreviewJump as EventListener);
-    window.removeEventListener('penwright:show-mcp-wizard', onShowMcpWizard);
     window.removeEventListener('penwright:show-mcp-connection', onShowMcpConnection);
     window.removeEventListener('penwright:show-onboarding', onShowOnboarding);
     window.removeEventListener('penwright:mac-only', onMacOnly);
@@ -1367,11 +1384,9 @@
           <IpadMenu />
         {/if}
         <div class="top-nav" role="tablist" aria-label={t().app.navAria}>
-          <button class="nav-tab" class:active={panelState.showSidebar && panelState.sidebarTab === 'files'} onclick={() => selectNavTab('files')} role="tab" aria-selected={panelState.sidebarTab === 'files'} aria-label={t().app.navFiles}>{t().app.navFiles}</button>
-          <button class="nav-tab" class:active={panelState.showSidebar && panelState.sidebarTab === 'outline'} onclick={() => selectNavTab('outline')} role="tab" aria-selected={panelState.sidebarTab === 'outline'} aria-label={t().app.navOutline}>{t().app.navOutline}</button>
-          <button class="nav-tab" class:active={panelState.showSidebar && panelState.sidebarTab === 'includes'} onclick={() => selectNavTab('includes')} role="tab" aria-selected={panelState.sidebarTab === 'includes'} aria-label={t().app.navChapters}>{t().app.navChapters}</button>
-          <button class="nav-tab" class:active={panelState.showSidebar && panelState.sidebarTab === 'git'} onclick={() => selectNavTab('git')} role="tab" aria-selected={panelState.sidebarTab === 'git'} aria-label={t().app.navProject}>{t().app.navProject}</button>
+          <button class="nav-tab" class:active={panelState.showSidebar && panelState.sidebarTab === 'files'} onclick={() => selectNavTab('files')} role="tab" aria-selected={panelState.sidebarTab === 'files'} aria-label={t().app.navDocument}>{t().app.navDocument}</button>
           <button class="nav-tab" class:active={panelState.showSidebar && panelState.sidebarTab === 'comments'} onclick={() => selectNavTab('comments')} role="tab" aria-selected={panelState.sidebarTab === 'comments'} aria-label={t().app.navComments}>{t().app.navComments}</button>
+          <button class="nav-tab" class:active={panelState.showSidebar && panelState.sidebarTab === 'git'} onclick={() => selectNavTab('git')} role="tab" aria-selected={panelState.sidebarTab === 'git'} aria-label={t().app.navProject}>{t().app.navProject}</button>
         </div>
         {#if editorRef.current && !designViewerFile && !pdfViewerFile && !textViewerFile}
           {@const _ = editorVersion.value}
@@ -1382,27 +1397,38 @@
       </div>
     {/if}
     {#if editorRef.current && uiState.showSearch}
-      <SearchReplace editor={editorRef.current} onClose={() => (uiState.showSearch = false)} />
+      <SearchReplace
+        editor={editorRef.current}
+        initialQuery={chapterSearchSeed}
+        onSwitchToProject={switchSearchToProject}
+        onClose={() => { uiState.showSearch = false; chapterSearchSeed = ''; }}
+      />
     {/if}
 
     {#if uiState.showProjectSearch}
-      <ProjectSearchPanel onClose={() => (uiState.showProjectSearch = false)} />
+      <ProjectSearchPanel
+        onSwitchToChapter={editorRef.current ? switchSearchToChapter : undefined}
+        onClose={() => (uiState.showProjectSearch = false)}
+      />
     {/if}
 
     <div class="workspace">
       {#if hasFileOpen && panelState.showSidebar}
         <div class="panel-sidebar" style="width: {panelState.sidebarWidth}px">
           <div class="sidebar-body">
-            {#if panelState.sidebarTab === 'files'}
-              <Sidebar onFileOpen={handleFileOpen} onContextMenu={showContextMenu} currentFile={tabState.currentFile} />
-            {:else if panelState.sidebarTab === 'outline'}
-              <OutlinePanel editor={editorRef.current} editorVersion={editorVersion.value} />
-            {:else if panelState.sidebarTab === 'includes'}
-              <IncludesPanel content={tabState.currentContent} currentFile={tabState.currentFile} />
-            {:else if panelState.sidebarTab === 'git'}
+            {#if panelState.sidebarTab === 'git'}
               <ProjectPanel />
             {:else if panelState.sidebarTab === 'comments'}
               <CommentsPanel />
+            {:else}
+              <DocumentPanel
+                editor={editorRef.current}
+                editorVersion={editorVersion.value}
+                content={tabState.currentContent}
+                currentFile={tabState.currentFile}
+                onFileOpen={handleFileOpen}
+                onContextMenu={showContextMenu}
+              />
             {/if}
           </div>
         </div>
@@ -1577,9 +1603,6 @@
         filename={pendingCrash.filename}
         onClose={dismissCrashDialog}
       />
-    {/if}
-    {#if showMcpWizard}
-      <McpSetupWizard onClose={() => (showMcpWizard = false)} />
     {/if}
     {#if showMcpConnection}
       <McpConnectionDialog onClose={() => (showMcpConnection = false)} />

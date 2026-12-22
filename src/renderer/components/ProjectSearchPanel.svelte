@@ -3,7 +3,13 @@
   import { projectSearchPreset } from '../appState.svelte';
   import { t } from '@shared/i18n/store.svelte';
 
-  let { onClose }: { onClose: () => void } = $props();
+  let {
+    onSwitchToChapter,
+    onClose,
+  }: {
+    onSwitchToChapter?: (query: string) => void;
+    onClose: () => void;
+  } = $props();
 
   interface SearchMatch {
     line: number;
@@ -242,6 +248,20 @@
       </div>
       <button class="ps-close" onclick={onClose} title={t().common.close} aria-label={t().common.close}>&times;</button>
     </div>
+    {#if onSwitchToChapter}
+      <div class="ps-scope-bar">
+        <div class="ps-scope" role="group">
+          <button
+            type="button"
+            class="ps-scope-btn"
+            aria-pressed="false"
+            title={t().editor.searchSwitchToChapter}
+            onclick={() => onSwitchToChapter(query)}
+          >{t().editor.searchScopeChapter}</button>
+          <button type="button" class="ps-scope-btn active" aria-pressed="true">{t().editor.searchScopeProject}</button>
+        </div>
+      </div>
+    {/if}
 
     {#if showReplace}
       <div class="ps-row">
@@ -545,5 +565,38 @@
     color: #1a1a1a;
     padding: 0 2px;
     border-radius: 2px;
+  }
+
+  .ps-scope-bar {
+    display: flex;
+    justify-content: flex-start;
+    padding: 4px 12px 0;
+  }
+  .ps-scope {
+    display: inline-flex;
+    align-items: center;
+    background: #f4f4f5;
+    border-radius: 6px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .ps-scope-btn {
+    border: none;
+    background: transparent;
+    color: #52525b;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 3px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .ps-scope-btn.active {
+    background: #fff;
+    color: #18181b;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  }
+  .ps-scope-btn:not(.active):hover {
+    color: #18181b;
   }
 </style>

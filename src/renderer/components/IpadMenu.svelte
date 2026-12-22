@@ -87,7 +87,6 @@
       item('save-as', m.saveAs, macOnly, { macOnly: true }),
       item('pdf', m.exportPdf, () => { void api.invoke('export:pdf'); }, { dim: !project }),
       item('docx', m.exportDocx, macOnly, { macOnly: true }),
-      item('web', m.exportWeb, macOnly, { macOnly: true }),
       item('import', m.importMarkdown, macOnly, { macOnly: true }),
       item('zotero', m.zoteroPdfFolder, () => { void chooseZoteroPdfs(); }),
       item('sources', m.openSources, macOnly, { macOnly: true }),

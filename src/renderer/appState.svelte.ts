@@ -140,7 +140,7 @@ interface ExportSections {
 
 export let exportDialogState = $state({
   show: false,
-  format: 'pdf' as 'pdf' | 'docx' | 'web',
+  format: 'pdf' as 'pdf' | 'docx',
   sections: null as ExportSections | null,
 });
 

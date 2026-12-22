@@ -130,7 +130,7 @@ const main = async () => {
     check('TableHeader style uses headerTextColor (FFFFFF)', /TableHeader[\s\S]{0,400}w:val="FFFFFF"/i.test(stylesXml));
   }
 
-  // ─── 2. Preset corpus sweep (all 33 shipped presets) ───────────────────
+  // ─── 2. Preset corpus sweep (all 11 curated presets) ───────────────────
   console.log('\n── DOCX corpus: all shipped presets ──');
   const presetsDir = path.join(REPO, 'resources', 'presets');
   const dirs = fs.readdirSync(presetsDir, { withFileTypes: true })
@@ -172,7 +172,7 @@ const main = async () => {
     exported++;
     check(`preset ${name} exports to valid DOCX`, ok, detail || undefined);
   }
-  check('exported all 33 presets', exported === 33, { exported });
+  check('exported all 11 presets', exported === 11, { exported });
 
   console.log(`\n──────────\n${pass} passed, ${fail} failed\n`);
   process.exit(fail > 0 ? 1 : 0);

@@ -275,7 +275,7 @@ export function handleMessage(message: ExtensionMessage): void {
   // a multi-chapter project.
   if (msg.type === 'showExportDialog') {
     if (ipadSkips()) return;
-    const data = msg as unknown as { format: 'pdf' | 'docx' | 'web'; sections: typeof exportDialogState.sections };
+    const data = msg as unknown as { format: 'pdf' | 'docx'; sections: typeof exportDialogState.sections };
     exportDialogState.format = data.format;
     exportDialogState.sections = data.sections;
     exportDialogState.show = true;
@@ -334,14 +334,8 @@ export function handleMessage(message: ExtensionMessage): void {
   if (msg.type === 'zoomPdfOut') zoomPdfOut();
   if (msg.type === 'zoomPdfReset') resetPdfZoom();
 
-  // Help menu → "Mit Claude Desktop verbinden…". The wizard mounts on a
-  // window event so App.svelte's listener owns the visibility state.
-  if (msg.type === 'showMcpSetupWizard') {
-    if (!ipadSkips()) window.dispatchEvent(new CustomEvent('penwright:show-mcp-wizard'));
-  }
-
-  // Help menu → "MCP-Verbindung…" — Cursor / Claude Code registration.
-  if (msg.type === 'showMcpConnection') {
+  // Help menu → "MCP Connection…" — Antigravity, Claude Desktop, Claude Code, Cursor.
+  if (msg.type === 'showMcpConnection' || msg.type === 'showMcpSetupWizard') {
     if (!ipadSkips()) window.dispatchEvent(new CustomEvent('penwright:show-mcp-connection'));
   }
 

@@ -14,7 +14,7 @@ import { promisify } from 'util';
 // with execFileSync each compile blocked the whole main process and the
 // "parallel" renders were strictly sequential.
 const execFileAsync = promisify(execFile);
-import { getTypstPath, getTypstFontPath, buildTypstCompileArgs } from './typstPath';
+import { getTypstPath, buildTypstCompileArgs } from './typstPath';
 import { watch, type FSWatcher } from 'chokidar';
 import { deserializeTypst } from './deserializer-bridge';
 import { serializeDocx, type RenderedSnippet } from '../shared/docxSerializer';
@@ -23,7 +23,7 @@ import { styleTemplates } from '../shared/styleTemplates';
 import { findRootFile } from '../shared/rootFinder';
 import { resolveIncludes } from '../shared/mergeDocument';
 import { parseBibFile } from '../shared/bibParser';
-import { buildExportModel, parseBibDirective, mathSnippet } from '../shared/exportContext';
+import { buildExportModel, parseBibDirective } from '../shared/exportContext';
 import { generateStyleTypst } from '../shared/styleParser';
 import { buildPrintGeometryOverlay, injectAfterPrologue } from './printOverlay';
 import { sanitizeProjectStyle, DEFAULT_PROJECT_STYLE } from '../shared/styleTypes';
@@ -37,9 +37,6 @@ import { ensureClaudeSkills } from './projectManager';
 import { saveZoteroBibPath, getProjectStyle, hasProjectStyle, getLocale } from './persistenceManager';
 import { writeZoteroLink } from './zoteroLink';
 import { resolveDict } from '../shared/i18n';
-import { buildWebBundle, buildWebSite, prepareWebDesign, slugify, deriveTitle, type WebDesign } from './webExport';
-import { splitIntoArticles, isMagazineSite, deriveIssueTitle, deriveDocMeta } from '../shared/magazineSplit';
-import type { ArticleMeta, HtmlExportContext } from '../shared/htmlSerializer';
 
 let zoteroWatcher: FSWatcher | null = null;
 
@@ -333,78 +330,6 @@ function createTypstSnippetRenderer(baseDir: string): (snippet: string) => Promi
   };
 }
 
-/**
- * Renders a self-contained Typst snippet (display math) to an SVG STRING for
- * the web export — sharp, scalable, themeable, no KaTeX dependency (plan §C8).
- * Mirrors {@link createTypstSnippetRenderer} but compiles with `--format svg`
- * and reads the text output. Returns null on failure → the HTML serializer
- * falls back to a readable inline-TeX placeholder.
- */
-function createTypstSvgRenderer(baseDir: string): (snippet: string) => Promise<string | null> {
-  return async (snippet: string) => {
-    const stamp = `${process.pid}-${Date.now()}-${Math.round(Math.random() * 1e9)}`;
-    const inFile = path.join(baseDir, `.penwright-svg-${stamp}.typ`);
-    const outFile = path.join(os.tmpdir(), `penwright-svg-${stamp}.svg`);
-    try {
-      fs.writeFileSync(inFile, snippet, 'utf-8');
-      await execFileAsync(getTypstPath(), buildTypstCompileArgs(['--format', 'svg', '--root', baseDir, inFile, outFile]));
-      return fs.readFileSync(outFile, 'utf-8');
-    } catch {
-      return null;
-    } finally {
-      try { fs.unlinkSync(inFile); } catch {}
-      try { fs.unlinkSync(outFile); } catch {}
-    }
-  };
-}
-
-/**
- * Builds the resolved {@link HtmlExportContext} for the web export: the
- * cross-reference numbering + citation style (shared pre-pass), the loaded
- * bibliography, and the display-math rendered to SVG by the bundled Typst.
- * The async/Typst/fs work lives here (main); the serializer stays pure.
- */
-async function buildHtmlExportContext(doc: unknown, mergedContent: string, rootDir: string, design?: WebDesign): Promise<HtmlExportContext> {
-  const model = buildExportModel(doc as { content?: unknown[] } as never, mergedContent);
-
-  // Bibliography: resolve the #bibliography("path") against the project root.
-  let bibEntries: ReturnType<typeof parseBibFile> = [];
-  const bibDir = parseBibDirective(mergedContent);
-  if (bibDir?.path) {
-    try {
-      const abs = path.resolve(rootDir, bibDir.path);
-      if (fs.existsSync(abs)) bibEntries = parseBibFile(fs.readFileSync(abs, 'utf-8'));
-    } catch { /* leave empty */ }
-  }
-
-  // Document language for the localized reference words ("Figure"/"Abbildung"):
-  // merged content → the style source (`lang:` usually lives in the #import'ed
-  // style.typ, which never reaches the merged content) → the UI locale.
-  const langM = mergedContent.match(/#set\s+text\([^)]*lang:\s*"([a-zA-Z-]+)"/);
-  const lang = ((langM ? langM[1] : design?.langHint) ?? getLocale()).slice(0, 2).toLowerCase() || 'en';
-
-  // Render each unique display-math block to an SVG via the bundled Typst.
-  const mathSvg = new Map<string, string>();
-  const render = createTypstSvgRenderer(rootDir);
-  const uniqueTex = [...new Set(model.mathBlocks.map((m) => m.tex))];
-  const svgs = await Promise.all(uniqueTex.map((tex) => render(mathSnippet(tex)).catch(() => null)));
-  uniqueTex.forEach((tex, i) => { const s = svgs[i]; if (s) mathSvg.set(tex, s); });
-
-  return {
-    labelMap: model.labelMap,
-    citationMode: model.citationMode,
-    numericOrder: model.numericOrder,
-    equationNumbering: model.equationNumbering,
-    eqPattern: model.eqPattern,
-    bibEntries,
-    bibTitle: bibDir?.title,
-    mathSvg,
-    lang,
-    leadStyle: design?.leadStyle,
-    figureNumbering: design?.figureNumbering,
-  };
-}
-
 export interface ExportConfig {
   format: 'pdf' | 'docx';
   /** null → everything; otherwise list of include paths to keep. */
@@ -537,137 +462,6 @@ export function handleExportPdf(): Promise<void> {
 
 export function handleExportDocx(): Promise<void> {
   return startExport('docx');
-}
-
-/**
- * Web (HTML) export — writes a self-contained, framework-agnostic bundle
- * (`<slug>/index.html` + `fragment.html` + `meta.json` + `assets/`) via the
- * electron-free {@link buildWebBundle}. Mirrors the DOCX path
- * (resolveIncludes → deserialize → serialize) but the output is a directory,
- * so it uses a folder save dialog instead of a file one.
- */
-export async function runWebExport(config: {
-  selectedIncludes: string[] | null;
-  includeBibliography: boolean;
-  inlineAssets?: boolean;
-  /** Page split: 'auto' (magazine → mini-site, else one page), or forced. */
-  split?: 'auto' | 'single' | 'site';
-}): Promise<string | null> {
-  const md = resolveDict(getLocale()).mainDialogs;
-  if (!appState.currentFilePath) {
-    dialog.showErrorBox(md.exportFailedTitle, md.openProjectFirst);
-    return null;
-  }
-
-  const { saveFile } = await import('./fileManager');
-  await saveFile();
-
-  const rootFile = findRootFile(appState.currentFilePath);
-  const rootDir = path.dirname(rootFile);
-
-  const useFilter = config.selectedIncludes !== null || !config.includeBibliography;
-  const sourceFile = useFilter
-    ? writeExportTemp(rootFile, config.selectedIncludes, config.includeBibliography)
-    : rootFile;
-
-  try {
-    const mergedContent = resolveIncludes(sourceFile);
-    const doc = deserializeTypst(mergedContent);
-
-    // Resolve the project's DESIGN: style.json tokens when they exist, else
-    // tokens INFERRED from the hand-written style.typ/macros (styleInference)
-    // — plus the @font-face files for the winning families, so the export
-    // looks right on machines that don't have the fonts installed.
-    // Same test as the print export: a style.json that Penwright did not put
-    // there must not silence the inference. Without this, one stray file
-    // replaced an authored look with Penwright defaults across the whole site.
-    const styleOverride = appState.projectDir && isDesignAdopted(appState.projectDir) && hasProjectStyle(appState.projectDir)
-      ? getProjectStyle(appState.projectDir)
-      : null;
-    const design = prepareWebDesign({
-      rootDir,
-      mergedContent,
-      styleOverride,
-      bundledFontsDir: getTypstFontPath(),
-      inlineAssets: config.inlineAssets,
-    });
-
-    // The issue/document title: the cover masthead (`LANGSAM`, a `#cover(title:
-    // …)`) beats the first body heading.
-    const title = deriveIssueTitle(doc as { content?: unknown[] } as never)
-      ?? deriveTitle(doc as { content?: unknown[] });
-    const slug = slugify(title);
-
-    const result = await dialog.showSaveDialog(appState.mainWindow!, {
-      defaultPath: path.join(rootDir, slug),
-    });
-    if (result.canceled || !result.filePath) return null;
-
-    appState.mainWindow?.webContents.send('penwright', { type: 'exportStatus', exporting: true, format: 'web' });
-    // Pre-pass (async, in main): resolve cross-refs / citations / bibliography +
-    // render display-math to SVG with the bundled Typst, so serializeHtml (pure)
-    // only reads finished maps. The article language drives <html lang> + words.
-    const context = await buildHtmlExportContext(doc, mergedContent, rootDir, design);
-    // Frontmatter: a description (standfirst / first paragraph) + cover image
-    // → <head> description/og:* and meta.json (single page; the mini-site
-    // derives them per article).
-    const docMeta = deriveDocMeta(doc as { content?: unknown[] } as never);
-    // Base issue/document metadata. kicker/byline are the FIRST opener's — they
-    // describe a single ARTICLE, not the whole issue, so they are attached ONLY
-    // on the single-page bundle path below. The mini-site derives kicker/byline
-    // per article itself; injecting the doc-level pair into the issue meta.json
-    // would mis-attribute the first article's eyebrow to the whole magazine
-    // (web-export-contract.md §2 — the magazine shape has no top-level kicker).
-    const meta: ArticleMeta = { title, locale: context.lang, description: docMeta.description, cover: docMeta.cover };
-
-    // Page split: 'auto' → a multi-article magazine (a cover or ≥2 openers)
-    // becomes a mini-site, everything else one self-contained page. The export
-    // dialog can force either ('site' needs ≥2 chapters to split at).
-    const articles = splitIntoArticles(doc as { content?: unknown[] } as never);
-    const split = config.split ?? 'auto';
-    const wantSite = split === 'site' ? !!articles
-      : split === 'single' ? false
-      : isMagazineSite(articles, doc as { content?: unknown[] } as never);
-    let dir: string, indexPath: string;
-    if (wantSite && articles) {
-      const site = buildWebSite({ articles, style: design.style, meta, outDir: result.filePath, rootDir, context, inlineAssets: config.inlineAssets, fonts: design.fonts });
-      dir = site.dir; indexPath = site.indexPath;
-    } else {
-      const bundle = buildWebBundle({ doc, style: design.style, meta: { ...meta, kicker: docMeta.kicker, byline: docMeta.byline }, slug, outDir: result.filePath, rootDir, inlineAssets: config.inlineAssets, context, fonts: design.fonts });
-      dir = bundle.dir; indexPath = bundle.indexPath;
-    }
-    appState.mainWindow?.webContents.send('penwright', { type: 'exportStatus', exporting: false, format: 'web' });
-
-    await dialog.showMessageBox(appState.mainWindow!, {
-      type: 'info',
-      buttons: [md.ok],
-      message: md.exportedTo('HTML', path.basename(dir)),
-    });
-    shell.showItemInFolder(indexPath);
-    return dir;
-  } catch (err) {
-    appState.mainWindow?.webContents.send('penwright', { type: 'exportStatus', exporting: false, format: 'web' });
-    dialog.showErrorBox(md.exportFailedFmt('HTML'), `${err instanceof Error ? err.message : String(err)}`);
-    return null;
-  } finally {
-    if (useFilter) cleanupExportTemp(rootDir);
-  }
-}
-
-export function handleExportWeb(): Promise<void> {
-  // Multi-chapter projects go through the export dialog (chapter selection +
-  // the single-page ↔ chapter-pages split toggle); single-file projects have
-  // nothing to choose — export directly.
-  const sections = getExportableSections();
-  if (sections && sections.multiChapter) {
-    appState.mainWindow?.webContents.send('penwright', {
-      type: 'showExportDialog',
-      format: 'web',
-      sections,
-    });
-    return Promise.resolve();
-  }
-  return runWebExport({ selectedIncludes: null, includeBibliography: true }).then(() => {});
 }
 
 export async function handleImportMarkdown(): Promise<void> {

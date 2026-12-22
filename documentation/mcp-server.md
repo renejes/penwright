@@ -25,24 +25,19 @@ Penwright MCP Server (Standalone-Binary, Bun-compiled)
 
 ## Setup
 
-**Der normale Weg ist Auto-Registration in Cursor** — du musst nichts von Hand bauen oder konfigurieren.
+**Der normale Weg ist der einheitliche Dialog unter Hilfe → MCP-Verbindung…** (`McpConnectionDialog.svelte` / `mcpRegistration.ts`) — du musst keine JSON-Datei von Hand editieren.
 
-### Empfohlen: Cursor (automatisch)
+### Ein-Klick-Setup fuer alle Hosts
 
-Beim Start schreibt Penwright sich in **`~/.cursor/mcp.json`** (global, jeder Workspace auf diesem Rechner). Server-Definition: Standalone-Binary + `TYPST_BIN` / `TYPST_PACKAGE_PATH` / `TYPST_FONT_PATH`. Falls die Tools in Cursor nicht erscheinen: Fenster neu laden oder unter Settings → Tools & MCP den Server einmal aus- und wieder einschalten. **Hilfe → MCP-Verbindung…** bestätigt oder schreibt den Eintrag erneut.
+Unter **Hilfe → MCP-Verbindung…** siehst du den Status aller vier unterstützten Hosts und verbindest sie per Klick:
 
-### Claude Desktop (Wizard in der App)
+- **Antigravity:** installiert ein lokales Penwright-Plugin unter `~/.gemini/config/plugins/penwright/` (`plugin.json` + `.mcp.json`) mit der entkoppelten Standalone-Binary (`~/Library/Application Support/Penwright/mcp-server/penwright-mcp`) sowie `TYPST_BIN` / `TYPST_PACKAGE_PATH` / `TYPST_FONT_PATH`.
+- **Claude Desktop:** kopiert die Standalone-Binary und trägt `penwright` idempotent in `~/Library/Application Support/Claude/claude_desktop_config.json` ein (andere `mcpServers` bleiben erhalten, inkl. timestamped Backup).
+- **Claude Code:** registriert per `claude mcp add --scope user penwright --env … -- <bin>`, mit Fallback auf direktes `~/.claude.json`-Edit.
+- **Cursor:** trägt `penwright` global in `~/.cursor/mcp.json` ein.
+- **Generisches JSON:** Ein-Klick-Kopie des fertigen `mcpServers`-Blocks für beliebige weitere MCP-Hosts (z. B. Codex).
 
-1. Penwright oeffnen → **Hilfe → Mit Claude Desktop verbinden** (MCP-Setup-Wizard, `McpSetupWizard.svelte`). Voraussetzung: Claude Desktop ist installiert.
-2. Der Wizard kopiert die **Bun-kompilierte Standalone-Binary** (`penwright-mcp`, ~64 MB) aus dem App-Bundle (`Contents/Resources/mcp/bin/`) nach `~/Library/Application Support/Penwright/mcp-server/` und traegt einen `penwright`-Eintrag (Schluessel `MCP_SERVER_KEY`) in `~/Library/Application Support/Claude/claude_desktop_config.json` ein — **idempotent**, andere `mcpServers` bleiben erhalten, mit timestamped Backup.
-3. In den Eintrag schreibt der Wizard die Env-Variablen `TYPST_BIN` / `TYPST_PACKAGE_PATH` / `TYPST_FONT_PATH` — sie zeigen auf die gebuendelte Typst-Binary, die `@preview/*`-Packages und die OFL-Fonts im App-Bundle, **damit der Server auch auf einer Maschine ohne System-Typst kompiliert/exportiert**.
-4. Claude Desktop neu starten. Die Penwright-Tools erscheinen im MCP-Menue.
-
-Die Binary ist **von der laufenden App entkoppelt** — Claude Desktop kann sie unabhaengig spawnen, Reihenfolge egal, und Penwright zu beenden killt den MCP-Child nicht. (Plattformen: **macOS getestet**, Windows verdrahtet aber ungetestet; Linux n/a — kein Claude Desktop.) Aendert sich Binary oder Config-Schema, wird `MCP_SETUP_VERSION` (in `mcpSetup.ts`) erhoeht und der Wizard re-triggert.
-
-### Claude Code (optional, `mcpRegistration.ts`)
-
-Ueber **Hilfe → „MCP-Verbindung…"** kann Penwright sich zusaetzlich bei Claude Code registrieren: `claude mcp add --scope user penwright --env … -- <bin>`, mit Fallback auf ein direktes `~/.claude.json`-Edit. Cursor und Claude Code duerfen gleichzeitig aktiv sein. Meta-MCP ist entfernt; ein Alt-Eintrag in dessen Config wird beim Start einmal entfernt.
+Beim App-Start aktualisiert Penwright (`ensureMcpHosts`) ausschließlich **bereits konfigurierte** Hosts (kein stilles Anlegen von Configs für nicht genutzte Apps) und hält die kopierte Standalone-Binary aktuell. Die Binary ist **von der laufenden App entkoppelt** — Reihenfolge beim Starten/Beenden ist egal. (Plattformen: **macOS getestet**, Windows verdrahtet aber ungetestet; Linux manuell.)
 
 ### Manuell (Power-User / Dev)
 
@@ -82,7 +77,7 @@ Die Gliederung unten ist die des Servers selbst (`TOOL_META` in `src/mcp/server.
 
 | Tool | Beschreibung |
 |------|-------------|
-| `penwright_set_project` | Setzt das aktive Projektverzeichnis (`projectDir`) und erkennt die Haupt-`.typ` automatisch (main.typ / document.typ / erste gefundene). Ein Easy-Writing-Ordner (`project.yaml` + `.mdx`) wird daraus gesetzt, ohne das Manuskript umzuschreiben. Meist **nicht noetig** — Projekt und offene Datei kommen aus dem Zustandskanal der App; nur aufrufen, wenn ein *anderer* Ordner gemeint ist. |
+| `penwright_set_project` | Setzt das aktive Projektverzeichnis (`projectDir`) und erkennt die Haupt-`.typ` automatisch (main.typ / document.typ / erste gefundene). Meist **nicht noetig** — Projekt und offene Datei kommen aus dem Zustandskanal der App; nur aufrufen, wenn ein *anderer* Ordner gemeint ist. |
 | `penwright_get_document` | Aktuelles Dokument: `content`, `filePath`, `projectDir`, `wordCount`. |
 | `penwright_open_file` | Eine `.typ` als aktuelles Dokument oeffnen (absoluter oder projekt-relativer Pfad). |
 | `penwright_list_files` | Projekt-Dateibaum (`.typ`, `.bib`, `.md`, `.yaml`/`.yml`, `.toml`, `.txt`, `.json`, `.csv`, `.tex`, `.pdf`, `.docx`, Bilder), max. 5 Ebenen tief. `.git`, `node_modules`, `dist`, `build` u.a. fliegen raus, `.claude/` bleibt drin. |
@@ -94,7 +89,7 @@ Die Gliederung unten ist die des Servers selbst (`TOOL_META` in `src/mcp/server.
 |------|-------------|
 | `penwright_update_document` | Ersetzt den Inhalt des aktuellen Dokuments und speichert. Erst `penwright_get_document` lesen, aendern, den **kompletten** neuen Inhalt zurueckschicken. |
 | `penwright_write_file` | Beliebige Projektdatei komplett ersetzen (Parent-Dirs werden angelegt). Fuer die Datei, die der Nutzer gerade ansieht, ist `penwright_update_document` die, die seinen Editor mitzieht. Die Vorversion wird gesnapshottet — `penwright_undo_last_edit` holt sie zurueck. |
-| `penwright_import_markdown` | Markdown/MDX → Typst, geschrieben nach `destPath` im Projekt. Quelle: inline `markdown` **oder** `srcPath` (`.md`/`.mdx`/`.markdown`/`.txt`, darf ausserhalb des Projekts liegen — wird nur gelesen). Fehler, wenn `destPath` existiert, ausser `overwrite: true`. Ein Easy-Writing-*Ordner* wird nicht so flatten: `penwright_set_project` auf den Ordner mit `project.yaml`. |
+| `penwright_import_markdown` | Markdown/MDX → Typst, geschrieben nach `destPath` im Projekt. Quelle: inline `markdown` **oder** `srcPath` (`.md`/`.mdx`/`.markdown`/`.txt`, darf ausserhalb des Projekts liegen — wird nur gelesen). Fehler, wenn `destPath` existiert, ausser `overwrite: true`. |
 | `penwright_add_image` | Bild nach `assets/` importieren (Content-Hash-Dedup), Typst-Snippet bauen (mit `caption` daraus ein `#figure(...)`, mit `caption + label` ein referenzierbares Figure-Target) und optional per `file` + `afterText` in einem Zug einfuegen. |
 
 ### Pruefen & sehen (2)
@@ -190,12 +185,12 @@ Spiegelung von Cross-Reference-Picker, Footnote-UI und Comments-Panel aus dem Ed
 
 ### Projekte (3)
 
-Zwei Wege, ein Projekt anzulegen. `create_project` gibt ein **leeres** Template (Struktur + Penwright-Defaults, kein Design, kein Inhalt). Die **Preset-Bibliothek** gibt fertige, compile-getestete Projekt-Ordner (Magazin, Report, Kochbuch, Portfolio, Thesis, Brief, Newsletter, Bilderbuch, Paper, Dokument) mit fertigem Design **und** Platzhalter-Text (Lorem); Magazin-Presets geben **jedem Kapitel ein eigenes Layout**. Die Bibliothek liegt gebuendelt unter `resources/presets/` (33 Presets); der MCP findet sie via `PENWRIGHT_PRESETS` (von `mcpSetup.buildMcpEnv` gesetzt) bzw. aus dem `TYPST_PACKAGE_PATH`-Nachbarordner — **und zusaetzlich die eigenen Presets des Nutzers** aus dem App-Datenordner.
+Zwei Wege, ein Projekt anzulegen. `create_project` gibt ein **leeres** Template (Struktur + Penwright-Defaults, kein Design, kein Inhalt). Die **Preset-Bibliothek** gibt fertige, compile-getestete Projekt-Ordner (Buch, Dokument, Brief, Magazin, Paper, Report, Thesis) mit fertigem Design **und** Platzhalter-Text (Lorem); Magazin-Presets geben **jedem Kapitel ein eigenes Layout**. Die Bibliothek liegt gebuendelt unter `resources/presets/` (11 kuratierte Presets); der MCP findet sie via `PENWRIGHT_PRESETS` (von `mcpSetup.buildMcpEnv` gesetzt) bzw. aus dem `TYPST_PACKAGE_PATH`-Nachbarordner — **und zusaetzlich die eigenen Presets des Nutzers** aus dem App-Datenordner.
 
 | Tool | Beschreibung |
 |------|-------------|
 | `penwright_create_project` | Neues Projekt aus einem **leeren** Template (document / thesis / paper / letter / book / **magazine**). Seit Session 42 laeuft das durch **denselben Scaffold wie „Neues Projekt" in der App** (`shared/projectScaffold`): `assets/` + `sources/`, `.gitignore`, `.penwright/`-Skelett, die fuenf Projekt-Skills unter `.claude/skills/`, `style.typ` in der Wurzel verdrahtet, Git-Repo + erste Version. Vorher entstanden hier drei Dateien und sonst nichts — kein Repo (also nichts, was „Version speichern" haette wiederherstellen koennen) und keine Skills (der naechste Agent wusste nichts ueber die Konventionen des Projekts) |
-| `penwright_list_presets` | Alle Presets auflisten (`id` / `type` / **`origin`** / `label` / `tagline` / `openFile`), optional nach `type` gefiltert (magazine, report, document, cookbook, portfolio, thesis, letter, newsletter, book, paper). `origin: "user"` sind die selbst gespeicherten Presets des Nutzers — bei „in meinem Stil" die zuerst nehmen |
+| `penwright_list_presets` | Alle Presets auflisten (`id` / `type` / **`origin`** / `label` / `tagline` / `openFile`), optional nach `type` gefiltert (book, document, letter, magazine, paper, report, thesis). `origin: "user"` sind die selbst gespeicherten Presets des Nutzers — bei „in meinem Stil" die zuerst nehmen |
 | `penwright_create_from_preset` | Neues Projekt aus einem Preset anlegen — kopiert den Ordner verbatim (Design + Makros + Assets + Lorem, ohne `preset.json`/`thumbnail`), dann derselbe Scaffold wie oben, aber **ohne Restyling** (`wireRoot: false` — ein Preset bringt sein eigenes, oft handgeschriebenes `style.typ` mit, und das bleibt unangetastet): `.penwright/`, `.gitignore`, **die fuenf Projekt-Skills**; wechselt auf die Startdatei des Presets. Bis Session 42 trug **kein einziges** der gebuendelten Presets `.claude/`. **Bevorzugt gegenueber `create_project`, wenn ein designter Startpunkt gewuenscht ist** |
 
 ### Verlauf (8)
@@ -219,7 +214,7 @@ Die Auto-Backups sind von dieser Seite aus **nur lesbar**: sie zu erzeugen ist S
 
 ### Export (3)
 
-Alle drei schreiben in den Projektordner — Konvention: `exports/<name>.<ext>`, Parent-Dir wird automatisch angelegt. Pfade ausserhalb des Projekts und die falsche Endung werden abgelehnt. **Fuer den Web-/HTML-Export gibt es bewusst kein Tool** — der Agent verweist auf **Datei ▸ Ins Web exportieren (HTML)…** in der App.
+Alle drei schreiben in den Projektordner — Konvention: `exports/<name>.<ext>`, Parent-Dir wird automatisch angelegt. Pfade ausserhalb des Projekts und die falsche Endung werden abgelehnt.
 
 | Tool | Beschreibung |
 |------|-------------|
@@ -243,7 +238,6 @@ Dazu die stillen Aenderungen: der Server schickt seine `instructions` mit (sie e
 ### Absichtliche Luecken
 
 - **Kein Tool bearbeitet eine Makro-Instanz.** Der Agent kann die Bausteine eines Projekts auflisten (`penwright_list_project_macros`) und Aufrufe als Text schreiben; das Formular-Karten-Editieren eines `#modul(...)`-Aufrufs ist eine Editor-Oberflaeche und hat bewusst kein Gegenstueck hier.
-- **Kein Tool macht den Web-/HTML-Export.** Produktentscheidung; Menue und Dialog decken ihn ab. Die Export-Tools sagen das in ihrer Beschreibung, damit der Agent auf **Datei ▸ Ins Web exportieren (HTML)…** verweist statt stumm zu bleiben.
 
 ---
 

@@ -1,6 +1,6 @@
 # Penwright Desktop — Next Steps bis zum Release
 
-> **Stand:** 2026-08-21 · App **0.13.0** · `MCP_SETUP_VERSION` **0.43.0** · gebündeltes Typst **0.15.1** · MCP **66 Tools**
+> **Stand:** 2026-12-22 · App **0.22.0** · `MCP_SETUP_VERSION` **0.45.0** · gebündeltes Typst **0.15.1** · MCP **65 Tools**
 >
 > **Was hier drinsteht:** ausschließlich noch offene Arbeit. Das *was und warum* der Veröffentlichung steht in **[done/release-strategy.md](done/release-strategy.md)** (Historie; das Preismodell darin gilt nicht mehr — die App ist kostenlos für alle). Der aktuelle Codestand: [project_status.md](project_status.md) + [CLAUDE.md](../CLAUDE.md). Session-Historie: [handover.md](handover.md).
 
@@ -49,7 +49,7 @@ Aus dem Guard-Audit der Session 48 — alle drei Lücken sind jetzt geschlossen 
 ### 5. DOCX-Export (weitgehend erledigt am 2026-12-14)
 
 - [x] **Kopf-/Fußzeilen** (`pageHeader`/`pageFooter` inkl. `STYLEREF` und `#h(1fr)`-Tab), **native Word-Kommentare** aus `comments/`, **klickbare interne Querverweise** (`Bookmark` + `InternalHyperlink`), **Tabellenbreiten** (`columns: (...)` → DXA) und **Farb-/Padding-Treue** gegen `style.json`.
-- [x] **DOCX-Korpus-Test (`scripts/docx-corpus-test.mts`)** über alle 33 mitgelieferten Presets in `npm run test:unit`.
+- [x] **DOCX-Korpus-Test (`scripts/docx-corpus-test.mts`)** über alle 11 kuratierten Presets in `npm run test:unit`.
 - [ ] Optional noch offen: manuelle Sichtprüfung komplexer Spaltenlayouts (`#columns`) und Bild-Textumfluss in Word Desktop & LibreOffice.
 
 ---
@@ -67,13 +67,20 @@ Aus dem Guard-Audit der Session 48 — alle drei Lücken sind jetzt geschlossen 
 - [x] **Print-Export** (Beschnitt, Schnittmarken, Bundzuwachs, dpi-Preflight) + 2-up-Vorschau + `spread-image`. [print-export-plan.md](done/print-export-plan.md).
 - [x] **Erste DOM-Testsuite** (`scripts/popup-dom-test.mts`, Gate-Glied `test:dom`) — schließt die Schicht, in der die schwerste Regression der Session 48 saß.
 - [x] **In-App-Cursor-Chat entfernt → MCP-first (2026-12-22):** `@cursor/sdk`, `cursorAgentHost`, `draftFs`, `ChatPanel` und Cursor-Login sauber aus App und Packaging entfernt; Rechtsklick → **Für KI markieren (MCP)** pinnt direkt für `penwright_get_selection` (Antigravity, Claude Desktop, Claude Code, Cursor). Kein `asarUnpack`/Native-SDK-Signier-Ballast mehr.
+- [x] **Konsolidierung & Verschlankung (2026-12-22):**
+  - Sidebar von 5 auf **3 klare Reiter** gestrafft (**Dokument** mit klappbarer Gliederung/Kapiteln/Dateien via `DocumentPanel.svelte` | **Kommentare** | **Verlauf**).
+  - Zwei getrennte MCP-Dialoge (`McpSetupWizard` + `McpConnectionDialog`) zu **einem einheitlichen MCP-Verbindungsdialog** mit **Antigravity**, **Claude Desktop**, **Claude Code**, **Cursor** und generischem JSON-Snippet zusammengeführt; beim App-Start werden nur bereits konfigurierte Hosts aktualisiert (kein stilles Anlegen von `~/.cursor/mcp.json`).
+  - Einstellungen klar in **App** (Sprache, Vorschau, Auto-Backup-Intervall/-Aufbewahrung/KI-Snapshots) vs. **Dokument** (Sprache, Zitierstil) gegliedert.
+  - Kapitel-Suche (`Cmd+F`) und Projekt-Suche (`Cmd+Shift+F`) per **Kapitel | Projekt**-Umschalter direkt gekoppelt.
+  - **Web-Export (HTML)** und **Easy-Writing-Sonderpfad** (`.penwright/typeset`, `project.yaml`) sauber entfernt.
+  - Mitgelieferte Presets von 33 auf **11 kuratierte Schreib-Presets** gestrafft (`src/ipad/bundledPresets.json` von 524 KB auf 148 KB reduziert).
 - [x] **Einheitlicher Verlauf & Cleanup (2026-12-14):** Kapitelversionen, Auto-Backups und KI-Snapshots in **einer** Oberfläche im Projekt-Reiter (**Fassungen** | **Auto & KI**) gebündelt; `HistoryDialog.svelte` sowie ungenutzte Komponenten (`VersionDetail.svelte`, `MacOnlyNote.svelte`) und 4 tote CSS-Selektoren entfernt (`svelte-check`: 0 Fehler, 0 Warnungen).
 - [x] **Parser-Härtung (2026-12-14):** `splitIntoBlocks` / `scanLine` in `deserializer.ts` und `markupComments.ts` schützen jetzt gegen URLs (`http://`/`https://`) in `[...]`, halboffene Mathe-Intervalle (`$x in [0, 1)$`), einzeilige ```` ```...``` ````-Raw-Spans, verschachtelte `/* /* */ */`-Kommentare, mehrzeilige Strings und Inline-Code mit `//`.
 - [x] **Basic-Schreibergonomie (2026-12-14):** Verankertes Link-Popover (`Cmd+K`/Toolbar), mark-übergreifendes Suchen & Ersetzen (`Aa`/Ganzes Wort + Auswahl-Vorausfüllung), Dokumentstatistik mit Wortziel-Popover in der Statusleiste, bereinigtes HTML-Paste (`pasteClean.ts`) und typografische Kürzel (`-- ` → `– `, `...` → `…`). Bewusst ohne Fokus-Modus.
 - [x] **iPad In-Process Live-PDF & Projekt-Suche (2026-12-14):** `typst 0.15.1` + `typst-pdf 0.15.1` + gebündelte OFL-Fonts & `@preview`-Packages direkt im Tauri-iOS-Prozess (`src-tauri/src/typst_world.rs`, `src/ipad/compiler.ts`, `src/ipad/search.ts`), inklusive WKWebView-pdf.js-Main-Thread-Engine in `PdfPreviewPanel.svelte`, PDF-Export in den Projektordner, Klick-im-PDF-Sprung und projektweiter Suche (`Cmd+Shift+F`).
 - [x] **Dropbox- & Multi-Device-Sync-Handling (2026-12-14):** Temp-PDFs (`typstCompiler.ts`) ins `os.tmpdir()` verlagert (kein Dropbox-Sync-Rauschen mehr beim Tippen), Erkennung & Vergleichs-/Auflösungs-Dialog (`cloudConflicts.ts`, `cloudSync.ts`, `ConflictDialog.svelte`) für Dropbox-/Cloud-Konfliktkopien (DE/EN/Syncthing/OneDrive) sowie Live-Sync-Konflikte auf Mac **und** iPad inkl. iPad-Vordergrund-Auto-Reload & Pre-Write-Guard (`scripts/cloud-sync-test.mts`).
 
-**Was bewusst asymmetrisch bleibt** (App ↔ KI) steht in [CLAUDE.md](../CLAUDE.md) → „App ↔ MCP parity" und ist **keine** offene Arbeit: engere Export-Sandbox der KI · einseitiger Zustandskanal · echte Fremd-Locks bleiben harte Ablehnung · kein Compile-Verify vor gewöhnlichen Textänderungen · zwei Undo-Systeme · Web-Export ohne MCP-Tool.
+**Was bewusst asymmetrisch bleibt** (App ↔ KI) steht in [CLAUDE.md](../CLAUDE.md) → „App ↔ MCP parity" und ist **keine** offene Arbeit: engere Export-Sandbox der KI · einseitiger Zustandskanal · echte Fremd-Locks bleiben harte Ablehnung · kein Compile-Verify vor gewöhnlichen Textänderungen · zwei Undo-Systeme.
 
 ---
 

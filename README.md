@@ -40,7 +40,7 @@ A version is **one named copy of one chapter**, not a snapshot of the whole proj
 - You save a version of the **.typ file in the active tab**.
 - It is stored as a normal file: `versions/<chapter path>/<name>.typ`. A chapter `chapters/01.typ` with the name `Entwurf` lives at `versions/chapters/01.typ/Entwurf.typ`. The folder is named after the file on purpose, including the `.typ`.
 - The suggested name is `Dateiname_V1_2026_10_10`. You can change it. The next free `V` number is used when that name already exists.
-- In the **Project** tab, versions are grouped by chapter. The **⋮** menu on a row offers **Read**, **Edit**, **Make main**, **Rename** and **Delete**.
+- In the **History** tab, versions are grouped by chapter. The **⋮** menu on a row offers **Read**, **Edit**, **Make main**, **Rename** and **Delete**.
 - **Read** opens the version as a tab you cannot type into. **Edit** opens it as its own file; what you type stays in that version and does not change the living chapter.
 - **Make main** swaps the two texts. The living chapter becomes what the version said. The version keeps its name and afterwards holds what the chapter used to say.
 
@@ -79,7 +79,7 @@ The iPad app is for writing in a project that already lives in a folder you can 
 
 **It does not**
 
-- Export DOCX, print-ready bleed PDF or web
+- Export DOCX or print-ready bleed PDF
 - Run the design tools (`style.typ` stays untouched on iPad)
 - Watch a Better BibTeX export. Linking the library — copying `zotero.bib` and keeping it updated while Zotero runs — stays on the Mac. The iPad reads the `zotero.bib` that is already in the project
 
@@ -106,7 +106,7 @@ Penwright deliberately has **no built-in vendor-locked chat**. Instead it ships 
 - `penwright_render_page` lets the agent inspect the actual compiled PDF pages visually.
 - Every design change goes through compile-verify + automatic rollback on error (`safeApply`).
 - Every external AI edit is automatically snapshotted under `penwright/ai-snapshots/` for 1-click undo inside Penwright.
-- Configure hosts anytime under **Help → MCP Connection…**.
+- Configure **Antigravity**, **Claude Desktop**, **Claude Code**, **Cursor**, or copy a generic JSON snippet from one unified dialog under **Help → MCP Connection…**.
 
 ## Features on the Mac
 
@@ -137,11 +137,9 @@ Penwright deliberately has **no built-in vendor-locked chat**. Instead it ships 
 - Fully offline: Typst CLI, 24 Typst packages and the fonts ship in the app
 
 **Export & AI**
-- PDF (what the preview shows), journal-grade DOCX, and HTML / magazine mini-site
-- Markdown import · Zotero `.bib` kept in step while the Mac app is running
-- **MCP server (65 tools)** for Antigravity, Claude Desktop, Claude Code, Cursor IDE, and Codex.
-  On launch Penwright registers itself with `~/.cursor/mcp.json`; Claude Desktop and Claude
-  Code are configurable under **Help → MCP Connection…**. No Penwright key, no time limit.
+- PDF (what the preview shows), print-ready bleed PDF, and journal-grade DOCX
+- Markdown import · Zotero `.bib` kept in step while the Mac app is running · 11 curated writing presets
+- **MCP server (65 tools)** for Antigravity, Claude Desktop, Claude Code, Cursor IDE, and Codex — all configurable in one click under **Help → MCP Connection…** (plus generic JSON copy). No Penwright key, no time limit.
   `penwright_save_version` writes a named chapter under `versions/`. Restore swaps it with the living file.
 
 ## Tech stack

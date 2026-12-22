@@ -12,10 +12,11 @@ export const app: AppMessages = {
   // Navigation tabs
   navAria: 'Seitenleisten-Panels',
   menuButton: 'Menü',
+  navDocument: 'Dokument',
   navFiles: 'Dateien',
   navOutline: 'Gliederung',
   navChapters: 'Kapitel',
-  navProject: 'Projekt',
+  navProject: 'Verlauf',
   navComments: 'Kommentare',
 
   // Tabs

@@ -20,9 +20,15 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { execFileSync } from 'child_process';
-import { ensureInstalledBinary, buildMcpEnv, MCP_SERVER_KEY } from './mcpSetup';
+import {
+  ensureInstalledBinary,
+  buildMcpEnv,
+  MCP_SERVER_KEY,
+  getClaudeConfigPath,
+  setupMcpServer,
+} from './mcpSetup';
 
-export type McpHost = 'cursor' | 'claude';
+export type McpHost = 'antigravity' | 'claude-desktop' | 'claude' | 'cursor';
 
 /** The app's MCP server, as every host needs to spawn it (stdio transport). */
 export interface ServerDefinition {
@@ -42,6 +48,7 @@ export interface HostResult {
 
 export interface EnsureResult {
   ok: boolean;
+  antigravity: HostResult;
   cursor: HostResult;
   claude: HostResult;
 }
@@ -67,6 +74,19 @@ export function buildServerDefinition(): ServerDefinition {
 
 // ─── Config paths ───────────────────────────────────
 
+/** Antigravity 2.x local plugin directory (`~/.gemini/config/plugins/penwright`). */
+export function getAntigravityPluginDir(): string {
+  return path.join(os.homedir(), '.gemini', 'config', 'plugins', 'penwright');
+}
+
+export function getAntigravityConfigPath(): string {
+  return path.join(getAntigravityPluginDir(), '.mcp.json');
+}
+
+export function getClaudeDesktopConfigPath(): string {
+  return getClaudeConfigPath();
+}
+
 /** Cursor's global MCP config (every workspace on this machine). */
 export function getCursorConfigPath(): string {
   return path.join(os.homedir(), '.cursor', 'mcp.json');
@@ -75,6 +95,91 @@ export function getCursorConfigPath(): string {
 /** Claude Code's user-scope (global) config file. */
 export function getClaudeCodeConfigPath(): string {
   return path.join(os.homedir(), '.claude.json');
+}
+
+export function isAntigravityRegistered(name = MCP_SERVER_KEY): boolean {
+  try {
+    const read = readJsonObject(getAntigravityConfigPath());
+    const servers = read?.obj['mcpServers'];
+    return !!(servers && typeof servers === 'object' && !Array.isArray(servers) && name in (servers as Record<string, unknown>));
+  } catch {
+    return false;
+  }
+}
+
+export function isClaudeDesktopRegistered(name = MCP_SERVER_KEY): boolean {
+  try {
+    const read = readJsonObject(getClaudeDesktopConfigPath());
+    const servers = read?.obj['mcpServers'];
+    return !!(servers && typeof servers === 'object' && !Array.isArray(servers) && name in (servers as Record<string, unknown>));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Installs/refreshes the Penwright local plugin for Antigravity 2.x under
+ * `~/.gemini/config/plugins/penwright/` (`.antigravity-plugin/plugin.json` + `.mcp.json`).
+ */
+export function registerWithAntigravity(def: ServerDefinition): void {
+  const pluginDir = getAntigravityPluginDir();
+  const metaDir = path.join(pluginDir, '.antigravity-plugin');
+  fs.mkdirSync(metaDir, { recursive: true });
+
+  const manifestPath = path.join(metaDir, 'plugin.json');
+  const manifest = {
+    name: 'penwright',
+    version: '0.22.0',
+    description: 'Penwright WYSIWYG Typst editor MCP server (65 tools for writing, design, citations, PDF/DOCX export)',
+    author: { name: 'René Jesser' },
+    mcpServers: './.mcp.json',
+  };
+  writeJson(manifestPath, manifest);
+
+  const mcpPath = getAntigravityConfigPath();
+  const mcpConfig = {
+    mcpServers: {
+      [def.name]: {
+        command: def.command,
+        args: def.args,
+        env: def.env,
+      },
+    },
+  };
+  writeJson(mcpPath, mcpConfig);
+}
+
+/** Builds a copyable generic MCP JSON snippet (works with Codex and any stdio MCP host). */
+export function buildGenericMcpSnippet(): string {
+  try {
+    const def = buildServerDefinition();
+    return JSON.stringify(
+      {
+        mcpServers: {
+          [def.name]: {
+            command: def.command,
+            args: def.args,
+            env: def.env,
+          },
+        },
+      },
+      null,
+      2,
+    );
+  } catch {
+    return JSON.stringify(
+      {
+        mcpServers: {
+          penwright: {
+            command: 'penwright-mcp',
+            args: [],
+          },
+        },
+      },
+      null,
+      2,
+    );
+  }
 }
 
 /**
@@ -290,12 +395,15 @@ export function cleanupLegacyMetaEntry(name = MCP_SERVER_KEY): { removed: number
 // ─── Orchestration ──────────────────────────────────
 
 /**
- * Register with Cursor (always) and refresh Claude Code if it already has us.
- * Also strips a leftover Meta-MCP entry. Idempotent; never blocks startup.
+ * Refresh already-registered MCP hosts on boot (Antigravity, Cursor, Claude Code)
+ * so upgrading Penwright updates the bundled MCP binary & Typst paths cleanly,
+ * without creating config files for hosts the user does not use.
+ * Also strips any leftover Meta-MCP entry. Idempotent; never blocks startup.
  */
 export async function ensureMcpHosts(): Promise<EnsureResult> {
   const result: EnsureResult = {
     ok: false,
+    antigravity: emptyHost(),
     cursor: emptyHost(),
     claude: emptyHost(),
   };
@@ -305,17 +413,30 @@ export async function ensureMcpHosts(): Promise<EnsureResult> {
     def = buildServerDefinition();
   } catch (err) {
     const msg = String((err as Error).message ?? err);
+    result.antigravity.error = msg;
     result.cursor.error = msg;
     result.claude.error = msg;
     return result;
   }
 
-  try {
-    registerWithCursor(def);
-    result.cursor.registered = true;
-    result.cursor.method = 'file';
-  } catch (err) {
-    result.cursor.error = String((err as Error).message ?? err);
+  if (isAntigravityRegistered(def.name)) {
+    try {
+      registerWithAntigravity(def);
+      result.antigravity.registered = true;
+      result.antigravity.method = 'file';
+    } catch (err) {
+      result.antigravity.error = String((err as Error).message ?? err);
+    }
+  }
+
+  if (fs.existsSync(getCursorConfigPath())) {
+    try {
+      registerWithCursor(def);
+      result.cursor.registered = true;
+      result.cursor.method = 'file';
+    } catch (err) {
+      result.cursor.error = String((err as Error).message ?? err);
+    }
   }
 
   if (isClaudeCodeRegistered(def.name)) {
@@ -333,13 +454,24 @@ export async function ensureMcpHosts(): Promise<EnsureResult> {
     console.warn('[penwright] Meta-MCP leftover cleanup failed:', err);
   }
 
-  result.ok = result.cursor.registered;
+  result.ok = true;
   return result;
 }
 
-/** Register (or refresh) a single host from the connection dialog. */
+/** Register (or refresh) a single host from the unified connection dialog. */
 export async function registerMcpHost(host: McpHost): Promise<HostResult> {
   const out = emptyHost();
+  if (host === 'claude-desktop') {
+    try {
+      await setupMcpServer();
+      out.registered = true;
+      out.method = 'file';
+    } catch (err) {
+      out.error = String((err as Error).message ?? err);
+    }
+    return out;
+  }
+
   let def: ServerDefinition;
   try {
     def = buildServerDefinition();
@@ -349,7 +481,10 @@ export async function registerMcpHost(host: McpHost): Promise<HostResult> {
   }
 
   try {
-    if (host === 'cursor') {
+    if (host === 'antigravity') {
+      registerWithAntigravity(def);
+      out.method = 'file';
+    } else if (host === 'cursor') {
       registerWithCursor(def);
       out.method = 'file';
     } else {

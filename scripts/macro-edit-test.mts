@@ -423,8 +423,9 @@ console.log('\n── Identity over every real call site ──');
 
   console.log(`  · ${instances} instances · ${argCount} arguments · ${bodyCount} bodies · ${refusedCount} refused`);
   // A suite that silently found nothing is a suite that passes for the wrong
-  // reason — this repo has been bitten by exactly that.
-  check('the corpus actually yielded macro instances to check', instances >= 20, instances);
+  // reason — this repo has been bitten by exactly that (11 bundled presets
+  // yield 12 instances).
+  check('the corpus actually yielded macro instances to check', instances >= 10, instances);
   check('every argument splices back byte-identically', drift === 0, driftExamples);
 }
 
@@ -596,10 +597,11 @@ console.log('\n── The form, over every real instance ──');
   console.log(`  · ${fieldsSeen} fields across the corpus · ${edits} edits applied`);
   // The floor exists to stop this loop passing by finding NOTHING — the
   // green-by-absence trap CLAUDE.md names. It has to be calibrated against what
-  // the SHIPPED `resources/` alone yields (39 edits, 33 instances), not against
-  // this machine: a gate that goes red on a clean clone just because
-  // `penwright.corpus.json` is absent is a gate that gets ignored.
-  check('the corpus actually yielded fields to edit', edits >= 25, edits);
+  // the SHIPPED `resources/` alone yields (15 edits, 12 instances across the
+  // 11 curated presets), not against this machine: a gate that goes red on a
+  // clean clone just because `penwright.corpus.json` is absent is a gate that
+  // gets ignored.
+  check('the corpus actually yielded fields to edit', edits >= 12, edits);
   check('an edited call still parses — the form never locks itself out', unparseable === 0, problems);
   check('what the form writes is what the form reads back', mismatches === 0, problems);
 }

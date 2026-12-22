@@ -11,10 +11,11 @@ export const app = {
   // Navigation tabs
   navAria: 'Sidebar panels',
   menuButton: 'Menu',
+  navDocument: 'Document',
   navFiles: 'Files',
   navOutline: 'Outline',
   navChapters: 'Chapters',
-  navProject: 'Project',
+  navProject: 'History',
   navComments: 'Comments',
 
   // Tabs

@@ -96,7 +96,7 @@ console.log('\nThe server introduces itself');
 
   // The things a tool description cannot say, because they are about the
   // server as a whole. If these drop out, the lever is gone.
-  for (const must of ['render_page', 'get_style', 'save_version', 'occurrence', 'Export to Web']) {
+  for (const must of ['render_page', 'get_style', 'save_version', 'occurrence', 'penwright_export_docx']) {
     check(`…and still mention ${must}`, !!instructions?.includes(must));
   }
 }

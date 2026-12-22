@@ -17,7 +17,7 @@ import { releaseLock } from '../shared/lockFile';
 import { getWindowBounds, saveWindowBounds, getLocale } from './persistenceManager';
 import { ensureMcpHosts } from './mcpRegistration';
 import { resolveDict } from '../shared/i18n';
-import { handleExportPdf, handleExportDocx, handleExportWeb, handleImportMarkdown, handleLinkZotero, getZoteroWatcher } from './importExport';
+import { handleExportPdf, handleExportDocx, handleImportMarkdown, handleLinkZotero, getZoteroWatcher } from './importExport';
 import { isPathWithin } from './pathSecurity';
 import { isNotedCitationPdf } from './citationSources';
 import { getTypstFontPath } from './typstPath';
@@ -186,7 +186,6 @@ appState.closeProject = closeProjectInteractive;
 appState.openProject = async () => { await openProject(); };
 appState.handleExportPdf = handleExportPdf;
 appState.handleExportDocx = handleExportDocx;
-appState.handleExportWeb = handleExportWeb;
 appState.handleImportMarkdown = handleImportMarkdown;
 appState.handleLinkZotero = handleLinkZotero;
 

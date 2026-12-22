@@ -400,31 +400,9 @@ console.log('\nExport paths use the marker, not the presence of style.json');
   check('the fixture is the contested shape', isHandwrittenStyle(fs.readFileSync(path.join(dir, 'style.typ'), 'utf-8')) && fs.existsSync(path.join(dir, '.penwright', 'style.json')));
   check('…and the guard says: not adopted', !isDesignAdopted(dir, null));
 
-  // The WEB export, driven through the real resolver rather than through a copy
-  // of its condition. `prepareWebDesign` is the code that decides, and it used
-  // to re-read the same style.json the caller had just declined to pass — so a
-  // test that recomputed `isDesignAdopted(...) && existsSync(...)` itself proved
-  // nothing about the export at all, and stayed green with the fix reverted.
-  {
-    const { prepareWebDesign } = await import('../src/main/webExport.ts');
-    const merged = fs.readFileSync(path.join(dir, 'Angebot.typ'), 'utf-8');
-    const design = prepareWebDesign({ rootDir: dir, mergedContent: merged, styleOverride: null });
-    check(
-      'the web export does not take the stray style.json',
-      design.inferred === true,
-      { inferred: design.inferred, body: design.style?.fonts?.body },
-    );
-    check(
-      '…it reads the authored design instead',
-      /Playfair|Montserrat|EB Garamond|Inter/.test(String(design.style?.fonts?.heading ?? '') + String(design.style?.fonts?.body ?? ''))
-        || design.style?.colors?.background !== DEFAULT_PROJECT_STYLE.colors.background,
-      design.style?.fonts,
-    );
-  }
-
-  // And the print plan the same branch feeds: with an authored design it must
-  // leave the author's `#import` alone rather than repointing it at a generated
-  // print file where none of their macros exist.
+  // The print plan on an authored design must leave the author's `#import`
+  // alone rather than repointing it at a generated print file where none of
+  // their macros exist.
   {
     const { planPrintExport, TEMP_STYLE_PRINT_BASENAME } = await import('../src/shared/printExportPlan.ts');
     const rootFile = path.join(dir, 'Angebot.typ');
@@ -653,7 +631,7 @@ console.log('\nGuard hardening: custom top-level macros & non-style.typ designs'
     if (!fs.existsSync(p)) continue;
     if (isHandwrittenStyle(fs.readFileSync(p, 'utf-8'))) falsePositives.push(entry.name);
   }
-  check('all 33 shipped preset style.typ files stay Penwright-managed', falsePositives.length === 0, falsePositives.join(', '));
+  check('all 11 shipped preset style.typ files stay Penwright-managed', falsePositives.length === 0, falsePositives.join(', '));
 
   // Hand-written design imported under a different filename (`design.typ`)
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pw-guard-design-'));

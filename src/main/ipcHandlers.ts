@@ -31,7 +31,7 @@ function isPathWithinProject(filePath: string): boolean {
   const projectRoot = appState.projectDir || (appState.currentFilePath ? path.dirname(appState.currentFilePath) : null);
   return isPathWithin(filePath, projectRoot);
 }
-import { handleRequestCitations, getExportableSections, runFilteredExport, runWebExport, preflightPrintImages, type ExportConfig } from './importExport';
+import { handleRequestCitations, getExportableSections, runFilteredExport, preflightPrintImages, type ExportConfig } from './importExport';
 import { handleCreateProject, handlePickImage, handleDropImage, handleDropImagePath, handleRequestSettings, handleUpdateSettings, readDirTree, openProject, openSampleProject, handleNewFolder, handleNewLooseFile, handleAddAssets, pickAssetPath } from './projectManager';
 import { buildGallery, createFromPreset, saveProjectAsPreset, deleteUserPreset, listPresetStyles, getPresetStyle, renderPresetPreview } from './presetManager';
 import {
@@ -93,9 +93,33 @@ import {
   STYLE_TYP_BASENAME,
 } from '../shared/styleWrite';
 import { inferStyleFromTypst } from '../shared/styleInference';
-import { collectStyleSources } from './webExport';
-import { adoptEasyWritingProject, isEasyWritingProject } from '../shared/easyWriting';
 import { getCompiler } from './fileManager';
+
+const MAX_STYLE_SOURCE_BYTES = 300 * 1024;
+function collectStyleSources(rootDir: string, rootContent: string): string[] {
+  const seen = new Set<string>();
+  const sources: string[] = [];
+  const tryAdd = (rel: string) => {
+    if (/^@/.test(rel)) return;
+    const clean = rel.replace(/^(\.\.[\\/])+/, '');
+    for (const cand of [path.resolve(rootDir, rel), path.resolve(rootDir, clean)]) {
+      const relCheck = path.relative(rootDir, cand);
+      if (relCheck === '' || relCheck.startsWith('..' + path.sep) || relCheck === '..' || path.isAbsolute(relCheck)) continue;
+      if (seen.has(cand)) return;
+      try {
+        const st = fs.statSync(cand);
+        if (st.isFile() && st.size <= MAX_STYLE_SOURCE_BYTES) {
+          seen.add(cand);
+          sources.push(fs.readFileSync(cand, 'utf-8'));
+          return;
+        }
+      } catch { /* skip unreadable */ }
+    }
+  };
+  tryAdd('style.typ');
+  for (const m of rootContent.matchAll(/#import\s+"([^"]+\.typ)"/g)) tryAdd(m[1]);
+  return sources;
+}
 import {
   checkClaudeDesktopInstalled,
   setupMcpServer,
@@ -104,9 +128,14 @@ import {
   MCP_SETUP_VERSION,
 } from './mcpSetup';
 import {
+  buildGenericMcpSnippet,
   registerMcpHost,
+  getAntigravityConfigPath,
+  getClaudeDesktopConfigPath,
   getCursorConfigPath,
   getClaudeCodeConfigPath,
+  isAntigravityRegistered,
+  isClaudeDesktopRegistered,
   isCursorRegistered,
   isClaudeCodeRegistered,
   type McpHost,
@@ -736,9 +765,6 @@ export function setupIPC(): void {
     });
     if (!result.canceled && result.filePaths[0]) {
       appState.projectDir = result.filePaths[0];
-      if (isEasyWritingProject(appState.projectDir)) {
-        adoptEasyWritingProject(appState.projectDir);
-      }
       publishSession();
       const typFiles = fs.readdirSync(appState.projectDir).filter(f => f.endsWith('.typ'));
       if (typFiles.length > 0) {
@@ -769,12 +795,6 @@ export function setupIPC(): void {
       throw new Error('Access denied: path is outside the project directory.');
     }
     await fs.promises.writeFile(filePath, content, 'utf-8');
-    // An Easy Writing chapter edited as text is the manuscript: refresh the
-    // Typst derivation so the preview matches, without the user reopening.
-    if (appState.projectDir && /\.mdx$/i.test(filePath) && isEasyWritingProject(appState.projectDir)) {
-      adoptEasyWritingProject(appState.projectDir);
-      getCompiler()?.compilePdf();
-    }
     appState.mainWindow?.webContents.send('penwright', { type: 'filetreeChanged' });
   });
 
@@ -927,21 +947,29 @@ export function setupIPC(): void {
     return { ok: true };
   });
 
-  // ─── MCP Registration (Cursor + optional Claude Code) ───
-  // Cursor is registered on every boot. The dialog can also add Claude Code.
+  // ─── Unified MCP Connection (Antigravity, Claude Desktop, Claude Code, Cursor) ───
   ipcMain.handle('mcp:getConnectionStatus', () => ({
+    antigravityRegistered: isAntigravityRegistered(),
+    claudeDesktopRegistered: isClaudeDesktopRegistered(),
     cursorRegistered: isCursorRegistered(),
     claudeRegistered: isClaudeCodeRegistered(),
+    antigravityConfigPath: getAntigravityConfigPath(),
+    claudeDesktopConfigPath: getClaudeDesktopConfigPath(),
     cursorConfigPath: getCursorConfigPath(),
     claudeConfigPath: getClaudeCodeConfigPath(),
+    genericJson: buildGenericMcpSnippet(),
     supported: true,
   }));
   ipcMain.handle('mcp:registerHost', async (_event, host: string) => {
-    if (host !== 'cursor' && host !== 'claude') {
+    if (host !== 'antigravity' && host !== 'claude-desktop' && host !== 'cursor' && host !== 'claude') {
       throw new Error(`Invalid MCP host: ${host}`);
     }
     addBreadcrumb('mcp', `registerHost ${host}`);
-    return await registerMcpHost(host as McpHost);
+    const res = await registerMcpHost(host as McpHost);
+    if (host === 'claude-desktop' && res.registered) {
+      saveMcpSetupVersion(MCP_SETUP_VERSION);
+    }
+    return res;
   });
 
   // ─── Project Backups & Info ────────────────────
@@ -1480,18 +1508,8 @@ export function setupIPC(): void {
     return getExportableSections();
   });
 
-  ipcMain.handle('export:run', async (_event, config: Omit<ExportConfig, 'format'> & { format: 'pdf' | 'docx' | 'web'; split?: 'auto' | 'single' | 'site'; inlineAssets?: boolean }) => {
-    // Web (HTML) routes to the bundle/mini-site writer; PDF/DOCX compile/serialize.
-    if (config.format === 'web') {
-      const written = await runWebExport({
-        selectedIncludes: config.selectedIncludes,
-        includeBibliography: config.includeBibliography,
-        split: config.split,
-        inlineAssets: config.inlineAssets,
-      });
-      return { ok: !!written, path: written };
-    }
-    const written = await runFilteredExport({ ...config, format: config.format });
+  ipcMain.handle('export:run', async (_event, config: ExportConfig) => {
+    const written = await runFilteredExport(config);
     return { ok: !!written, path: written };
   });
 

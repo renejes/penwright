@@ -12,15 +12,14 @@ Penwright Desktop ist ein eigenstaendiger WYSIWYG-Editor zum **Schreiben und Ges
 
 Typisches Einsatzgebiet: wissenschaftliche Arbeiten, Buecher, Berichte, gestaltete Magazine. Dieselbe App fuer den Satz und fuer das Design.
 
-Penwright ist eine von drei Apps, die **ineinandergreifen und jeweils auch allein funktionieren:**
+Penwright ist Teil einer kleinen Suite — zwei Apps, die **ineinandergreifen und jeweils auch allein funktionieren:**
 
 | App | Wofuer |
 |---|---|
 | **[apROPos](https://github.com/renejes/apropos)** | Transparente KI-Research: Quellen, Provenienz, Synthese-Matrix, Sign-off. Synchronisiert `references.bib` (inkl. verlinkter PDFs ohne Kopie) und `apropos-dossier.md` direkt ins Penwright-Projekt — ganz ohne Zotero. |
-| **[Easy Writing](https://github.com/renejes/easy-writing)** | Das Manuskript. Ein Ordner ist das Projekt; du schreibst Markdown/MDX mit `[@citekey]` und Fussnoten. Kein Layout-Studio. |
-| **Penwright** (diese App) | Satz und Design. Oeffne ein Typst-Projekt oder einen Easy-Writing-Ordner und gestalte die Seite. |
+| **Penwright** (diese App) | Schreiben, Satz und Design auf Typst-Basis — auf dem Mac und zum Schreiben auf dem iPad. |
 
-Jede App geht allein. Zusammen: recherchieren → in Easy Writing schreiben → den Ordner hier oeffnen und setzen. Penwright **schreibt das Manuskript nicht um** (`[@key]` bleibt `[@key]`). Wortlaut gehoert zurueck nach Easy Writing.
+Jede App geht allein. Zusammen: recherchieren → hier schreiben, zitieren und setzen.
 
 **KI über MCP.** Penwright enthält einen eigenständigen **MCP-Server mit 65 Werkzeugen** für **Antigravity**, **Claude Desktop**, **Claude Code**, **Cursor IDE** oder **Codex**. So arbeitest du direkt mit dem KI-Host deiner Wahl am offenen Projekt — ohne Anbieterbindung und ohne zweiten Chat in der App.
 
@@ -59,18 +58,18 @@ Um ein Projekt zu schliessen ohne die App zu beenden: **File -> Close Project** 
 +--------------------------------------------------------------+
 |                        (Titelleiste)                          |
 +------------------------------+-------------------------------+
-|[Files Outline Chapters       | ＋ B I U S  H1 H2 H3  bul Link|  Top-Bar:
-| Project Comments]            |                              |  Nav-Tabs + Toolbar
+|[Dokument  Kommentare  Verlauf]| ＋ B I U S  H1 H2 H3  bul Link|  Top-Bar:
+|                              |                              |  3 Nav-Tabs + Toolbar
 +------+-------------------------------+-----------------------+
 |      |  [main.typ] [refs.bib]        |                       |
 | Side-|  WYSIWYG-Editor               |   Preview Panel       |
-| bar  |  ------------------------------|   (Live-PDF, volle   |
-|      |  Chat (optional, Editorbreite)|    Hoehe)             |
+| bar  |                               |   (Live-PDF, volle    |
+|      |                               |    Hoehe)             |
 +------+-------------------------------+-----------------------+
-| [Project][Preview]  Kapitel-Look ▾  1.247 Wörter · …  DE |
+| [Dokument][Preview] Kapitel-Look ▾  1.247 Wörter · …  DE |
 +--------------------------------------------------------------+
 ```
-Die **Navigations-Tabs** (Files / Outline / Chapters / Project / Comments) sitzen in der Top-Bar; Klick zeigt das Panel, Klick auf den aktiven Tab klappt die Seitenleiste ein. Der **＋-Button** links in der Toolbar öffnet das Einfügen-Menü (siehe [Inhalte einfügen](#inhalte-einfügen--button--und-)). Die **Mitte der Statusleiste** ist die kontextuelle **Look**-Steuerung (Kapitel-Look / Global-Look / Look — siehe [das Look-Modell](#design--das-look-modell)). Es gibt keinen separaten „Design"-Tab — Gestalten lebt in `style.typ` und der Statusleiste.
+Die **drei Navigations-Tabs** (**Dokument** / **Kommentare** / **Verlauf**) sitzen in der Top-Bar; Klick zeigt das Panel, Klick auf den aktiven Tab klappt die Seitenleiste ein. Der **＋-Button** links in der Toolbar öffnet das Einfügen-Menü (siehe [Inhalte einfügen](#inhalte-einfügen--button--und-)). Die **Mitte der Statusleiste** ist die kontextuelle **Look**-Steuerung (Kapitel-Look / Global-Look / Look — siehe [das Look-Modell](#design--das-look-modell)). Es gibt keinen separaten „Design"-Tab — Gestalten lebt in `style.typ` und der Statusleiste.
 
 **Oberflächensprache (Englisch / Deutsch):** Penwright übernimmt beim ersten Start die OS-Sprache. Wechseln kannst du jederzeit über den kleinen **DE/EN-Schalter** rechts in der Statusleiste oder unter **Dokument → Dokument-Einstellungen… → Oberfläche**. (Das ist die *App*-Sprache — getrennt von der Textsprache eines Dokuments, die `#set text(lang: …)` setzt.)
 
@@ -108,11 +107,11 @@ Alle Panels sind per Drag resizeable.
 
 Alle projekt- und dokument-bezogenen Aktionen liegen in der **nativen Menueleiste** (oben am Bildschirm auf macOS, oben am Fenster auf Windows / Linux). Fuenf Top-Level-Menues:
 
-- **File** — New Project (`Cmd+N`), Open Project (`Cmd+O`), Close Project (`Cmd+Shift+W`), **Save Project as Preset…**, Save (`Cmd+S`), Save As (`Cmd+Shift+S`), Export PDF / DOCX, **Export to Web (HTML)**, Import Markdown, Link Zotero Library, Open Sources Folder, Add Citation Manually
+- **File** — New Project (`Cmd+N`), Open Project (`Cmd+O`), Close Project (`Cmd+Shift+W`), **Save Project as Preset…**, Save (`Cmd+S`), Save As (`Cmd+Shift+S`), Export PDF / DOCX, Import Markdown, Link Zotero Library, Open Sources Folder, Add Citation Manually
 - **Edit** — Undo / Redo / Cut / Copy / Paste / Select All, Find & Replace (`Cmd+F`), **Find in Project…** (`Cmd+Shift+F`), **Add Comment** (`Cmd+Alt+M`), **Insert Reference…** (`Cmd+Alt+L`), Undo AI Edit
 - **View** — Toggle Sidebar (`Cmd+Alt+B`), Toggle Preview (`Cmd+Shift+P`), plus Standard-Window-/Zoom-Rollen
-- **Document** — Document Settings (**Oberflächensprache** + Dokumentsprache + Zitierstil; der Look des Dokuments lebt in `style.typ`), Merge Document, Split into Chapters, Open as Typst Source, Ensure Bibliography
-- **Help** — Show Introduction, User Guide, Keyboard Shortcuts (`Cmd+/`), Report Issue, **MCP Connection…**, **Connect to Claude Desktop…**, **Open Crash Reports** (oeffnet `<userData>/crash-reports/` im Finder); About auf Windows / Linux
+- **Document** — Einstellungen (**App**: Oberfläche, Vorschau Auto/Manuell, Auto-Backups · **Dokument**: Sprache, Zitierstil; der Look des Dokuments lebt in `style.typ`), Merge Document, Split into Chapters, Open as Typst Source, Ensure Bibliography
+- **Help** — Show Introduction, User Guide, Keyboard Shortcuts (`Cmd+/`), Report Issue, **MCP-Verbindung…** (Antigravity, Claude Desktop, Claude Code, Cursor, JSON), **Open Crash Reports** (oeffnet `<userData>/crash-reports/` im Finder); About auf Windows / Linux
 
 In-Text-Inserts (Bild, Tabelle, Mathe, Zitat, Trenner, Seitenumbruch etc.) gehen drei Wege: der **＋ Einfügen**-Button links in der Toolbar, **Slash-Commands** (tippe `/` im Editor — siehe unten) oder `@` für Zitate & Verweise.
 
@@ -287,34 +286,25 @@ Im **Look-Designer** (Doppelklick auf `style.typ`) -> Abschnitt **„Aus Preset 
 
 ## Sidebar
 
-Die Sidebar hat fuenf Tabs:
+Die Sidebar hat **drei klare Tabs**:
 
-### Files
-- Rekursiver Dateibaum, Back-Button, **Neuer Ordner** (Inline-Eingabefeld — Enter speichert, Esc bricht ab), **Asset hinzufuegen** (Datei-Auswahl, kopiert nach `assets/`)
-- Leere Ordner wie `assets/` und `sources/` bleiben sichtbar, damit du immer weisst, wo Sachen hingehoeren
-- `.claude/` Ordner sichtbar fuer Skills; `.git/` und `.penwright/` sind ausgeblendet
-- Bilder aus `assets/` sind per Drag & Drop in den Editor ziehbar
-- Rechtsklick -> "Open in New Tab"
+### 1. Dokument (Gliederung · Kapitel · Dateien)
+Bündelt alles rund um Struktur und Dateien in drei einklappbaren Bereichen:
 
-### Outline
-- Live Heading-Hierarchie (H1 -> H2 -> H3), Klick navigiert zum Heading
-- **Per Drag umsortieren:** zieh eine Heading-Zeile nach oben oder unten — die ganze Sektion (Heading + alles bis zum naechsten gleich- oder hoeherrangigen Heading) wandert mit. Eine blaue 2-px-Linie zeigt das Drop-Ziel. Funktioniert nur innerhalb einer Datei; kapitelweises Umsortieren laeuft weiterhin ueber den **Chapters**-Tab.
-- **Backlinks finden:** Hovern ueber ein Heading laesst rechts einen kleinen Pfeil **↪** erscheinen — Klick darauf zeigt jede Stelle im Projekt, wo das Heading erwaehnt wird (siehe [Backlinks](#backlinks--wo-wird-das-sonst-noch-erwaehnt))
+- **Gliederung (Outline):** Live Heading-Hierarchie (H1 -> H2 -> H3), Klick navigiert zum Heading; **per Drag umsortieren** (die ganze Sektion wandert mit); Hover-Pfeil **↪** findet Backlinks im ganzen Projekt.
+- **Kapitel (`#include`):** Erscheint automatisch bei Mehrkapitel-Projekten — Pfeile zum Umsortieren, `×` zum Entfernen, `+ Kapitel hinzufügen`. Der Kapitel-Look lebt in der Statusleiste (`Kapitel-Look ▾` + `✎`).
+- **Dateien & Assets:** Rekursiver Dateibaum, **Neuer Ordner**, **Asset hinzufügen** (kopiert nach `assets/`), leere Ordner (`assets/`, `sources/`) bleiben sichtbar, Bilder per Drag & Drop in den Editor ziehbar, Rechtsklick → „In neuem Tab öffnen“.
 
-### Chapters (Include-Manager)
-- `#include` Statements, Pfeile zum Umsortieren (sofortiges UI-Update), x zum Entfernen, + Add Chapter
-- Der **Look** des Kapitels wird nicht mehr hier gesetzt — er lebt in der **Statusleiste**, während du das Kapitel bearbeitest (Kapitel-Look ▾ + der **✎**-Editor). Siehe [das Look-Modell](#design--das-look-modell).
-
-### Project
-Dieser Tab bündelt **Kapitelversionen**, **Auto-Backups** und **KI-Rückgängig** an einem Ort über den Umschalter (**Fassungen | Auto & KI**). Siehe **[Versionen & Auto-Backup](#versionen--auto-backup)**. Kurzfassung:
-- **Fassungen** — legt eine benannte Kopie der `.typ`-Datei im aktiven Tab unter `versions/` ab; jede Fassung hat ein **⋮**-Menü (Lesen, Bearbeiten, Zur Hauptfassung, Umbenennen, Löschen)
-- **Auto & KI** — KI-Änderungen im ganzen Projekt mit einem Klick zurückholen und Auto-Backups wiederherstellen (vor dem Wiederherstellen wird dein aktueller Stand automatisch als Sicherheits-Backup gesichert)
-
-### Comments
+### 2. Kommentare
 - Liste aller Kommentare zur **aktuellen Datei** oder **dem ganzen Projekt** (Tab oben im Panel)
 - Pro Eintrag: Anker-Vorschau (kursiv, klickbar — springt im Editor zur Stelle), Body-Textarea (Auto-Save nach kurzer Tippe-Pause), „erledigt"-Haken, Loeschen
 - Erledigte Kommentare sind ausgeblendet — Checkbox „Erledigte zeigen" macht sie wieder sichtbar
 - Vollstaendiger Workflow: siehe Abschnitt **[Kommentare & Notizen](#kommentare--notizen)** weiter unten
+
+### 3. Verlauf
+Dieser Tab bündelt **Kapitelversionen**, **Auto-Backups** und **KI-Rückgängig** an einem Ort über den Umschalter (**Fassungen | Auto & KI**). Siehe **[Versionen & Auto-Backup](#versionen--auto-backup)**. Kurzfassung:
+- **Fassungen** — legt eine benannte Kopie der `.typ`-Datei im aktiven Tab unter `versions/` ab; jede Fassung hat ein **⋮**-Menü (Lesen, Bearbeiten, Zur Hauptfassung, Umbenennen, Löschen)
+- **Auto & KI** — KI-Änderungen im ganzen Projekt mit einem Klick zurückholen und Auto-Backups wiederherstellen (vor dem Wiederherstellen wird dein aktueller Stand automatisch als Sicherheits-Backup gesichert)
 
 > **Hinweis:** Es gibt keinen „Design"-Sidebar-Tab mehr. Gestalten lebt jetzt **dort, wo es wirkt** — `style.typ` öffnen für den Look des ganzen Dokuments, die Statusleisten-Steuerung für den Look eines Kapitels, oder Rechtsklick → **„Für KI markieren (MCP)“** für eine einzelne Textstelle im Zusammenspiel mit deinem MCP-Agenten. Siehe [das Look-Modell](#design--das-look-modell).
 
@@ -322,9 +312,9 @@ Dieser Tab bündelt **Kapitelversionen**, **Auto-Backups** und **KI-Rückgängig
 
 ## Suche im Projekt
 
-Fuer **Suche und Ersetzen ueber alle Kapitel hinweg** gibt es eine separate Suche, getrennt von der einzeldatei-Suche (`Cmd+F`).
+Kapitel-Suche (`Cmd+F`) und Projekt-Suche (`Cmd+Shift+F`) sind über einen direkten **Kapitel | Projekt**-Umschalter miteinander gekoppelt und nehmen den aktuellen Suchbegriff mit.
 
-**Oeffnen:** `Cmd+Shift+F` oder Menue **Edit -> Find in Project…**
+**Oeffnen:** `Cmd+Shift+F` oder Menue **Edit -> Find in Project…** (oder Umschalter **Projekt** in der Suchleiste)
 
 **Funktionen:**
 - Live-Suche, debounced ~ 200 ms
@@ -498,13 +488,6 @@ Editor- und PDF-Vorschau lassen sich unabhaengig voneinander zoomen, 50 % bis 20
 
 ## Import & Export
 
-### Easy-Writing-MDX-Projekt
-- **Datei → Projekt öffnen…** und den Ordner wählen, den Easy Writing exportiert hat (keine einzelne Flatten-Datei).
-- Penwright erkennt `project.yaml`, lädt `chapters` in genau dieser Reihenfolge (bzw. `index.mdx` beim Blog) und setzt aus dem `.mdx`.
-- Das Manuskript bleibt 1:1: `[@citekey]` / `[@citekey, p. 12]` werden nicht zu `(Autor, Jahr)` aufgelöst, Pandoc-Fußnoten `[^id]` behalten ihren Wortlaut, `<Figure … />` behält Caption und Alt, die `.bib` bleibt unangetastet.
-- Layout und Typografie gehören ins Design-Panel / die KI-Design-Tools (`style.typ`). Sie dürfen das `.mdx` nicht umschreiben.
-- **Datei → Markdown importieren…** ist der ältere Einzeldatei-Pfad (schreibt ein neues `.typ`). Nicht auf eine Easy-Writing-Ordnerkopie anwenden.
-
 ### Markdown Import
 - **File -> Import Markdown…**
 - Konvertiert: Headings, Bold/Italic, Links, Images, Listen, Code Blocks, Blockquotes, Pandoc-Zitate, Fußnoten, GFM-Tabellen, `<Figure />`
@@ -518,7 +501,7 @@ Editor- und PDF-Vorschau lassen sich unabhaengig voneinander zoomen, 50 % bis 20
 ### Export-Dialog
 
 Bei Multi-Chapter-Projekten oeffnen **File -> Export PDF** oder **Export DOCX** einen Dialog, in dem du:
-- Mit einem Klick zwischen **PDF**, **DOCX** und **Web (HTML)** wechseln kannst. Bei Web kommen zwei weitere Optionen dazu: ob das Heft eine lange Seite wird oder eine Seite pro Kapitel, und ob Bilder ins HTML eingebettet oder danebengelegt werden
+- Mit einem Klick zwischen **PDF** und **DOCX** wechseln kannst
 - **Die zu exportierenden Kapitel** per Checkbox auswaehlst — jedes Kapitel zeigt seine erste H1 als Titel
 - Das **Literaturverzeichnis** ein-/ausschalten kannst
 - Per **alle / keine**-Shortcuts schnell die Auswahl steuern kannst
@@ -561,35 +544,6 @@ Das DOCX wird mit echten Word-Styles erzeugt und deckt jetzt die reichen akademi
 - TOC- und Bibliographie-Ueberschriften werden passend zur Dokumentsprache lokalisiert (DE/EN/FR/ES/IT/PT/NL)
 - **Was bewusst weggelassen wird:** reiner Seiten-Design-Code — Full-Bleed-Layouts, Magazin-Opener, mehrspaltige Spreads, Drop-Caps und anderes rein Visuelles — hat kein Word-Aequivalent und wird *uebersprungen* statt als Monospace-Quelltext gedumpt. Fuer design-getriebenen Output ist PDF das Liefer-Format; **DOCX ist das Manuskript-Format** (Fliesstext, Struktur, Abbildungen, Math, Tabellen, Fussnoten, Referenzen).
 
-### Web-Export (HTML) — das Editorial Web Pack
-
-**Print *und* Web aus einer Quelle.** Exportiere dein Dokument — oder ein ganzes Magazin — als self-contained, responsives HTML fürs Web. Dasselbe Manuskript, aus dem dein Druck-PDF wird, wird eine echte Webseite, ohne zweites Editieren.
-
-**So geht's:** **Datei → Ins Web exportieren (HTML)… (HTML)…**, dann einen Ordner wählen — Penwright schreibt ein kleines Bundle dorthin.
-
-**Zwei Formen, automatisch aus dem Dokument erkannt:**
-- Ein **normales Dokument** (Thesis, Bericht, Paper) → **eine self-contained Seite** (`index.html`), plus `fragment.html` (nur der Artikel, zum Einbetten), eine neutrale `meta.json` und ein `assets/`-Ordner für Bilder.
-- Ein **Magazin** (eine Titelseite oder zwei bzw. mehr Artikel-Auftakte) → eine **Mini-Website**: ein Heft-**Index** (Cover + anklickbares Inhaltsverzeichnis) und **eine Seite pro Artikel**, jede mit „‹ zurück zum Inhalt" und Vor/Zurück-Navigation. Jeder Artikel bekommt eine eigene Datei — ein einzelner Artikel ist für sich teilbar.
-
-**Was mitkommt** — alles Bedeutungstragende, nicht nur Fließtext:
-- Überschriften, Listen, Zitate, Code
-- **Abbildungen** und **Tabellen** mit automatischer „Abbildung N"- / „Tabelle N"-Caption
-- **Mathe** — Display-Formeln werden vom gebündelten Typst zu scharfem, skalierbarem Inline-**SVG** gerendert (kein unscharfes Raster, keine externe Mathe-Bibliothek)
-- **Querverweise** — `@fig:x` wird zu „Figure 1", `@sec:y` zu „Section 2.1", auf das Ziel auf der Seite verlinkt
-- **Zitate** — gruppiert und formatiert wie im PDF (`(Bender et al., 2021; …)`, oder `[1, 2]` bei numerischen Stilen), in die Bibliographie verlinkt
-- **Fußnoten** — nummeriert, am Artikelende in einer Endnoten-Sektion gesammelt, mit „↩"-Rücksprung
-- **Bibliographie** — eine APA-nahe „References"-Sektion, jeder Eintrag verankert, sodass Zitate direkt darauf verlinken
-- das **Magazin-Design** — Drop-Caps, Pull-Quotes, Callouts, mehrspaltige Abschnitte, Randnotizen, Artikel-Auftakte und das Cover — als echtes, responsives Web-Design; Farben und Schriften kommen aus denselben Design-Tokens wie das PDF, und Blocksatz wird übernommen
-
-**Es ist eine Neu-Interpretation, kein Screenshot des PDFs.** Das Web ist eine umfließende Spalte, deshalb wird die Print-Geometrie *übersetzt*, nicht kopiert: ein Full-Bleed-Aufmacher oder ein Doppelseiten-Bild wird ein Vollbreiten-Web-Hero; Randnotizen sitzen auf breiten Screens in einer Außenspalte und klappen auf dem Handy inline; mehrspaltige Abschnitte fallen auf Mobil auf eine Spalte zusammen.
-
-**Bewusst framework-agnostisch** — der Output macht keine Annahmen darüber, wohin er kommt:
-- der Artikel trägt sein eigenes **scoped CSS**, präfixiert, sodass es nie mit den Styles einer Host-Seite kollidiert
-- `fragment.html` ist nur der `<article>` — einbettbar in Astro, WordPress, Ghost, einen Static-Site-Generator oder dein eigenes CMS
-- `index.html` ist eine eigenständige Seite, als reine Datei hostbar
-- `meta.json` sind neutrale Metadaten (Titel, Sprache und — beim Magazin — die Artikelliste)
-- Bilder werden mit relativen Links nach `assets/` kopiert
-
 ---
 
 ## Design — das „Look"-Modell
@@ -598,7 +552,7 @@ Penwright entkoppelt Schreiben und Gestalten. Du gestaltest **dort, wo es wirkt*
 
 - **Ganzes Dokument → `style.typ` öffnen.** Doppelklick auf `style.typ` im Datei-Baum (oder die **✦ Look**-Steuerung in der Mitte der Statusleiste) öffnet den **visuellen Look-Designer** — nicht den rohen generierten Code. Themes, Palette, Fonts, Scale, Layout, Headings, Elemente, Custom-Code. Jedes Projekt hat eine `style.typ`.
 - **Ein Kapitel → die Statusleiste.** Während du ein Kapitel bearbeitest, zeigt die Statusleiste in der Mitte **Kapitel-Look ▾** — wähle eine Magazin-Rubrik (Feature / Interview / Essay / …). Das **✎** öffnet einen vollen Editor für diesen Look (Akzent- + Primärfarbe, Body/Heading-Font, Basisgröße, Zeilenabstand, Spalten, H1–H3) mit **„Für alle mit diesem Look"** vs. **„Nur dieses Kapitel"** (forkt eine kapitel-eigene Variante). Seitenformat, Ränder und Kopfzeilen bleiben immer dokumentweit.
-- **Eine Stelle → Chat.** Text markieren, Rechtsklick **In Chat einfügen**, dann beschreiben, was dort passieren soll. Oder einfach in den Chat schreiben, ohne etwas zu markieren — der Agent wählt die Werkzeuge. Der Chat nutzt dein Cursor-Konto (Einstellungen → Cursor).
+- **Eine Stelle → MCP-Agent.** Text markieren, Rechtsklick **Für KI markieren (MCP)** — das speichert die markierte Passage samt Design-Kontext für `penwright_get_selection`, sodass dein KI-Host (Antigravity, Claude Desktop, Claude Code, Cursor) punktgenau dort gestalten oder umschreiben kann.
 
 **Sicher per Design:** Jede Design-Änderung — deine in der App und die der KI über MCP — wird *vor* dem Übernehmen kompiliert. Würde sie nicht kompilieren, wird sie zurückgerollt und dein letzter funktionierender Look bleibt; das Dokument bleibt nie kaputt. Der Look-Designer hat ein **↩ Rückgängig**.
 
@@ -827,26 +781,21 @@ Die KI kann ueber den MCP-Server (65 Tools):
 
 **Dieselben Zusagen wie in der App.** Jede Design-Aenderung der KI wird zuerst in eine Zwischenkopie geschrieben, probeweise kompiliert und nur behalten, wenn das Dokument weiterhin kompiliert — sonst steht das Projekt exakt so da wie vorher, und du erfaehrst warum. Von jeder Datei, die die KI ueberschreibt, wird vorher der bisherige Inhalt gesichert, in dieselbe Liste **KI-Aenderungen**, die du in „Verlauf & Wiederherstellen" durchgehen kannst.
 
-**Zwei Dinge haben bewusst kein Tool, statt still zu scheitern:** eine bestehende Baustein-Instanz zu bearbeiten (die Karte mit ihrem Formular gibt es, weil *du* kein Typst schreiben kannst — die KI schreibt es direkt), und den Web-Export (der liegt unter **Datei → Ins Web exportieren (HTML)… (HTML)…**, und die Export-Tools sagen das, damit die KI dich aufs Menue verweist).
+**Ein Detail hat bewusst kein Tool, statt still zu scheitern:** eine bestehende Baustein-Instanz per Formular zu bearbeiten (die Karte mit ihrem Formular gibt es, weil *du* kein Typst schreiben kannst — die KI schreibt Typst direkt).
 
-### Einrichtung: Auto-Setup-Wizard (macOS & Windows)
+### Einrichtung: MCP-Verbindung in einem Klick
 
-Penwright bietet automatisch an, Claude Desktop zu verbinden — du musst keine JSON-Datei selbst editieren. Voraussetzungen:
+Öffne **Hilfe → MCP-Verbindung…** — der einheitliche Dialog zeigt dir alle unterstützten KI-Hosts samt Verbindungsstatus:
 
-- **Claude Desktop installiert** unter `/Applications/Claude.app` bzw. `~/Applications/Claude.app` (macOS) oder am ueblichen `%LOCALAPPDATA%`-Ort (Windows)
+- **Antigravity:** installiert das lokale Penwright-Plugin (`~/.gemini/config/plugins/penwright/`) per Klick.
+- **Claude Desktop:** kopiert das gebündelte Server-Binary nach `~/Library/Application Support/Penwright/mcp-server/penwright-mcp` und trägt `penwright` sicher (mit Backup) in `claude_desktop_config.json` ein.
+- **Claude Code:** registriert via `claude mcp add --scope user` (mit `~/.claude.json`-Fallback).
+- **Cursor:** trägt `penwright` global in `~/.cursor/mcp.json` ein.
+- **Andere Hosts (Codex etc.):** fertigen `mcpServers`-JSON-Block mit einem Klick kopieren.
 
-**Ablauf:**
+**Standalone:** der MCP-Server laeuft als eigener Prozess, **unabhaengig von der Penwright-App**. Du kannst Penwright beenden, deinen KI-Host weiterhin nutzen, Penwright spaeter wieder oeffnen — die Reihenfolge ist egal.
 
-1. Wizard erscheint nach ein paar Sekunden automatisch (oder ueber `Hilfe → "Mit Claude Desktop verbinden…"`)
-2. Klick auf **„Jetzt verbinden"**
-3. Im Hintergrund:
-   - Das Server-Binary wird aus dem .app-Bundle nach `~/Library/Application Support/Penwright/mcp-server/penwright-mcp` kopiert
-   - `~/Library/Application Support/Claude/claude_desktop_config.json` bekommt einen `Penwright`-Eintrag — andere bestehende MCP-Server bleiben unangetastet, ein Backup deiner alten Config wird angelegt
-4. **Claude Desktop neu starten** — die Penwright-Tools erscheinen automatisch
-
-**Standalone:** der MCP-Server laeuft als eigener Prozess, **unabhaengig von der Penwright-App**. Du kannst Penwright beenden, Claude weiterhin nutzen, Penwright spaeter wieder oeffnen — die Reihenfolge ist egal.
-
-**Idempotenz:** wiederholtes Ausfuehren ist sicher — kein Duplikat-Eintrag.
+**Idempotenz:** wiederholtes Ausfuehren ist sicher — kein Duplikat-Eintrag; beim Start aktualisiert Penwright nur bereits konfigurierte Hosts.
 
 ### Einrichtung: Manuell (Linux, oder Power-User)
 
@@ -927,7 +876,7 @@ Volle Referenz mit Parameter-Schemata, Return-Shapes und End-to-End-Workflow-Bei
 
 **Projekt & Dateien (5)**
 
-- `penwright_set_project` — Setzt das aktive Projekt-Verzeichnis; auto-detected `main.typ` / `document.typ`. Easy-Writing-Ordner (`project.yaml` + `.mdx`) werden aus dem Manuskript gesetzt, ohne es umzuschreiben. Muss als Erstes aufgerufen werden.
+- `penwright_set_project` — Setzt das aktive Projekt-Verzeichnis; auto-detected `main.typ` / `document.typ`. Muss als Erstes aufgerufen werden, wenn ein anderer Ordner gemeint ist.
 - `penwright_list_files` — Liefert den Projekt-Dateibaum (`.typ`, `.bib`, `.md`, `.yaml`, `.json`, `.pdf`, Bilder).
 - `penwright_read_file` — Liest eine Datei im Projekt; Text-Inhalt als String, Binaer-Dateien als Base64.
 - `penwright_write_file` — Schreibt Inhalt in eine Datei im Projekt; erzeugt Parent-Ordner automatisch.
@@ -935,7 +884,7 @@ Volle Referenz mit Parameter-Schemata, Return-Shapes und End-to-End-Workflow-Bei
 
 **Presets — fertige Projekt-Starter (2)**
 
-- `penwright_list_presets` — Listet alle Built-in-Presets (fertige, designte Projekte mit Platzhalter-Text) auf — `id` / `type` / `label` / `tagline`, optional nach `type` gefiltert (magazine, report, cookbook, portfolio, thesis …).
+- `penwright_list_presets` — Listet alle Built-in-Presets (11 kuratierte, designte Projekte mit Platzhalter-Text plus eigene Presets) auf — `id` / `type` / `label` / `tagline`, optional nach `type` gefiltert (book, document, letter, magazine, paper, report, thesis).
 - `penwright_create_from_preset` — Legt ein neues Projekt aus einem Preset an: kopiert den kompletten Ordner (Design + Makros + Assets + Lorem) und wechselt auf die Startdatei. Bevorzugt gegenueber `create_project`, wenn ein designter Startpunkt gewuenscht ist — Magazin-Presets bringen pro Kapitel ein eigenes Layout mit.
 
 **Dokument-Operationen (5)**
@@ -1028,7 +977,7 @@ Die strukturierte Design-Surface — der visuelle Look-Designer (öffne `style.t
 
 **Import & Assets (2)**
 
-- `penwright_import_markdown` — Konvertiert Markdown/MDX zu Typst und schreibt in eine Projekt-Datei; inline-Markdown oder `srcPath` zu einer `.md` / `.mdx`-Datei. Ein Easy-Writing-Ordner wird über `penwright_set_project` geöffnet, nicht hier geflattet.
+- `penwright_import_markdown` — Konvertiert Markdown/MDX zu Typst und schreibt in eine Projekt-Datei; inline-Markdown oder `srcPath` zu einer `.md` / `.mdx`-Datei.
 - `penwright_add_image` — Importiert ein Bild nach `assets/` (Content-Hash-Dedup), baut den Typst-Snippet (mit optionaler Caption + Label → `#figure(…)`) und kann ihn direkt am Anker einfuegen.
 
 Alle datei-beruehrenden Tools laufen ueber `resolveInsideProject` — symlink-aware, blockiert `../`-Traversal. Anker-basierte Tools (`add_comment` / `insert_reference` / `add_footnote` / `add_image`) nehmen einen `afterText`/`anchor` plus optional einen 1-basierten `occurrence`, wenn der Anker mehrfach vorkommt — der Agent muss keine Offsets selbst berechnen.

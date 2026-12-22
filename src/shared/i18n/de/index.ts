@@ -11,7 +11,6 @@ import { design } from './design';
 import { look } from './look';
 import { designAi } from './designAi';
 import { onboarding } from './onboarding';
-import { mcp } from './mcp';
 import { mcpConnection } from './mcpConnection';
 import { backup } from './backup';
 import { crash } from './crash';
@@ -37,7 +36,6 @@ export const de: typeof en = {
   look,
   designAi,
   onboarding,
-  mcp,
   mcpConnection,
   backup,
   crash,

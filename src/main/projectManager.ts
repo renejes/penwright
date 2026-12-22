@@ -13,7 +13,6 @@ import { writeActiveProject } from '../shared/sessionState';
 import { resolveDesignRoot } from '../shared/styleWrite';
 import { noteDiskContent } from '../shared/fileWrite';
 import { scaffoldProject, ensureStyleFiles, ensureSkills } from '../shared/projectScaffold';
-import { adoptEasyWritingProject, isEasyWritingProject } from '../shared/easyWriting';
 import { placeAsset, placeAssetFromPath, assetPathFrom, isInsideProject } from '../shared/assetPlacement';
 import { planLooseFile } from '../shared/looseFile';
 import { generateStyleTypst } from '../shared/styleParser';
@@ -258,15 +257,6 @@ export async function openProject(projectDir?: string): Promise<string | null> {
   if (appState.projectDir) {
     const closed = await closeProjectInteractive();
     if (!closed) return null;
-  }
-
-  // Easy Writing MDX copy: read the manuscript first, then derive Typst.
-  // Must not wait on a compile — a broken typeset must not block the open.
-  if (isEasyWritingProject(projectDir)) {
-    const adopted = adoptEasyWritingProject(projectDir);
-    for (const w of adopted.warnings) console.warn('[penwright]', w);
-    ensureSkills(projectDir, SKILL_FILES);
-    addBreadcrumb('project', `adopted Easy Writing MDX (${adopted.typesetFiles.length} chapters)`);
   }
 
   appState.projectDir = projectDir;

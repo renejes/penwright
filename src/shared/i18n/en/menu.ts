@@ -13,7 +13,6 @@ export const menu = {
   saveAs: 'Save As…',
   exportPdf: 'Export as PDF…',
   exportDocx: 'Export as DOCX…',
-  exportWeb: 'Export to Web (HTML)…',
   importMarkdown: 'Import Markdown…',
   linkZotero: 'Link Zotero Library…',
   zoteroPdfFolder: 'Choose Zotero PDF folder…',

@@ -11,9 +11,13 @@
 
   let {
     editor,
+    initialQuery = '',
+    onSwitchToProject,
     onClose,
   }: {
     editor: Editor;
+    initialQuery?: string;
+    onSwitchToProject?: (opts: { query: string; caseSensitive: boolean; wholeWord: boolean }) => void;
     onClose: () => void;
   } = $props();
 
@@ -31,12 +35,16 @@
   let matches: SearchMatch[] = [];
 
   onMount(() => {
-    // Seed the search box with the current single-line selection, if any.
-    const { from, to } = editor.state.selection;
-    if (from < to) {
-      const sel = editor.state.doc.textBetween(from, to, '\n');
-      if (sel && !sel.includes('\n') && sel.length <= 120) {
-        searchTerm = sel;
+    if (initialQuery) {
+      searchTerm = initialQuery;
+    } else {
+      // Seed the search box with the current single-line selection, if any.
+      const { from, to } = editor.state.selection;
+      if (from < to) {
+        const sel = editor.state.doc.textBetween(from, to, '\n');
+        if (sel && !sel.includes('\n') && sel.length <= 120) {
+          searchTerm = sel;
+        }
       }
     }
     searchInput?.focus();
@@ -175,6 +183,21 @@
 
 <div class="search-bar" role="search">
   <div class="search-row">
+    {#if onSwitchToProject}
+      <div class="search-scope" role="group">
+        <button type="button" class="scope-btn active" aria-pressed="true">{t().editor.searchScopeChapter}</button>
+        <button
+          type="button"
+          class="scope-btn"
+          aria-pressed="false"
+          title={t().editor.searchSwitchToProject}
+          onclick={() => {
+            clearSearchHighlights(editor);
+            onSwitchToProject({ query: searchTerm, caseSensitive, wholeWord });
+          }}
+        >{t().editor.searchScopeProject}</button>
+      </div>
+    {/if}
     <input
       bind:this={searchInput}
       bind:value={searchTerm}
@@ -223,3 +246,34 @@
     </div>
   {/if}
 </div>
+
+<style>
+  .search-scope {
+    display: inline-flex;
+    align-items: center;
+    background: #f4f4f5;
+    border-radius: 6px;
+    padding: 2px;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+  .scope-btn {
+    border: none;
+    background: transparent;
+    color: #52525b;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 3px 7px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .scope-btn.active {
+    background: #fff;
+    color: #18181b;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  }
+  .scope-btn:not(.active):hover {
+    color: #18181b;
+  }
+</style>

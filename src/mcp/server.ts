@@ -116,14 +116,6 @@ import { readProjectSource, searchProjectSources } from '../main/sourceIndex.js'
 import { markdownToTypst } from '../shared/markdownImporter.js';
 import { serializeCitation } from '../shared/citationSyntax.js';
 import { formatCitationPage } from '../shared/citationPage.js';
-import {
-  adoptEasyWritingProject,
-  isEasyWritingProject,
-  isEasyWritingManuscriptFile,
-  isEasyWritingTypesetChapter,
-  manuscriptWriteMessage,
-  typesetChapterWriteMessage,
-} from '../shared/easyWriting.js';
 import { serializeDocx, type RenderedSnippet } from '../shared/docxSerializer.js';
 import { deserializeTypst } from '../editor/lib/deserializer.js';
 const execFileAsync = promisify(execFile);
@@ -373,13 +365,9 @@ function parseArgs(): void {
   // pointed every file tool at a stranger's files.
   if (!state.projectDir) {
     const cwd = process.cwd();
-    if (findRootFileIn(cwd) || fs.existsSync(path.join(cwd, '.penwright')) || isEasyWritingProject(cwd)) {
+    if (findRootFileIn(cwd) || fs.existsSync(path.join(cwd, '.penwright'))) {
       state.projectDir = cwd;
     }
-  }
-
-  if (state.projectDir && isEasyWritingProject(state.projectDir)) {
-    adoptEasyWritingProject(state.projectDir);
   }
 
   if (state.projectDir && !state.currentFile) {
@@ -495,14 +483,6 @@ function guardWrite(abs: string, opts: { restoring?: boolean } = {}): string {
   if (!opts.restoring && inProject && base.toLowerCase() === STYLE_TYP_BASENAME
       && isHandwrittenStyle(styleTypOnDisk())) {
     throw new Error(handwrittenStyleMessage(path.relative(root!, resolved)));
-  }
-
-  if (!opts.restoring && inProject && root && isEasyWritingManuscriptFile(root, resolved)) {
-    throw new Error(manuscriptWriteMessage(path.relative(root, resolved).split(path.sep).join('/')));
-  }
-
-  if (!opts.restoring && inProject && root && isEasyWritingTypesetChapter(root, resolved)) {
-    throw new Error(typesetChapterWriteMessage(path.relative(root, resolved).split(path.sep).join('/')));
   }
 
   if (inProject && !isTemp && !isState) {
@@ -851,9 +831,7 @@ Watch for two notes on results: a file open with unsaved changes (what you read 
 
 Sources: penwright_search_sources, then penwright_read_source. Cite with penwright_insert_reference (page; form prose, year or author). Do not hand-write #cite. An empty hit list means these sources do not say it.
 
-Web/HTML export has no tool. Tell the user: File ▸ Export to Web (HTML).
-
-Easy Writing folders (project.yaml + .mdx) keep the .mdx as the manuscript. Style with the design tools; do not rewrite .mdx or flatten [@citekey].
+Export: penwright_export_pdf (screen/office), penwright_export_print (bleed + crop marks), penwright_export_docx (Word).
 
 The project's own conventions are prompts: penwright-conventions, typst-reference, design-conventions, writing-style, research-workflow.`;
 
@@ -1256,7 +1234,7 @@ for (const prompt of SKILL_PROMPTS) {
 
 tool(
   'penwright_set_project',
-  'Sets the active project directory. Call this first to tell Penwright which Typst or Easy Writing (project.yaml + .mdx) project to work with. Automatically detects the main .typ file (main.typ, document.typ, or first .typ found); Easy Writing folders are typeset from the MDX without rewriting it.',
+  'Sets the active project directory. Call this first to tell Penwright which Typst project to work with. Automatically detects the main .typ file (main.typ, document.typ, or first .typ found).',
   { projectDir: z.string().describe('Absolute path to the Typst project directory') },
   async ({ projectDir }) => {
     const absDir = path.resolve(projectDir);
@@ -1266,17 +1244,6 @@ tool(
     state.projectDir = absDir;
     state.currentFile = null;
     explicitProject = true;
-
-    if (isEasyWritingProject(absDir)) {
-      adoptEasyWritingProject(absDir);
-      ensureSkills(absDir, [
-        { slug: 'typst', content: TYPST_SKILL },
-        { slug: 'penwright', content: PENWRIGHT_SKILL },
-        { slug: 'research', content: RESEARCH_SKILL },
-        { slug: 'writing-style', content: WRITING_STYLE_SKILL },
-        { slug: 'design', content: DESIGN_SKILL },
-      ]);
-    }
 
     // Auto-detect main .typ file
     state.currentFile = findRootFileIn(absDir);
@@ -1782,7 +1749,7 @@ tool(
 
 tool(
   'penwright_export_pdf',
-  'Export the document as a PDF for screen or office printing. Output must be a .pdf inside the project (convention: exports/<name>.pdf; parent dirs auto-created). For a print shop use penwright_export_print instead — it adds bleed and crop marks. There is no web/HTML export tool: point the user at File ▸ Export to Web (HTML).',
+  'Export the document as a PDF for screen or office printing. Output must be a .pdf inside the project (convention: exports/<name>.pdf; parent dirs auto-created). For a print shop use penwright_export_print instead — it adds bleed and crop marks.',
   { outputPath: z.string().describe('Path for the PDF output file, relative to the project (e.g. "exports/thesis.pdf"). Absolute paths must point inside the project directory.') },
   async ({ outputPath }) => {
     try {
@@ -2226,16 +2193,6 @@ tool(
         touchedDocumentInCall = true;
       } else {
         ({ content, filePath } = readCurrentDocument());
-      }
-
-      if (state.projectDir && isEasyWritingTypesetChapter(state.projectDir, filePath)) {
-        return {
-          content: [{
-            type: 'text' as const,
-            text: `Error: ${typesetChapterWriteMessage(path.relative(state.projectDir, filePath).split(path.sep).join('/'))}`,
-          }],
-          isError: true,
-        };
       }
 
       let insertAt: number;
@@ -3056,7 +3013,7 @@ tool(
   'penwright_create_from_preset',
   'Create a new project from a built-in preset (see penwright_list_presets): copies the ready-made project (design + macros + placeholder assets + Lorem content) verbatim and switches the active project to it. Then replace the placeholder text with the real content. Prefer this over penwright_create_project when the user wants a designed starting point.',
   {
-    presetId: z.string().describe('Preset id from penwright_list_presets, e.g. "magazine-slow", "report-vibrant", "cookbook-fresh".'),
+    presetId: z.string().describe('Preset id from penwright_list_presets, e.g. "thesis-classic", "report-vibrant", "magazine-slow".'),
     projectName: z.string().describe('Project name (becomes the folder name).'),
     parentDir: z.string().describe('Parent directory where the project folder will be created (absolute, or relative to the current project).'),
   },
