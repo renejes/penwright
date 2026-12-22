@@ -120,7 +120,9 @@ import { getTypstPath, getTypstPackagePath, getTypstFontPath } from './typstPath
 // Cursor is the default host (`~/.cursor/mcp.json`), licence key env gone.
 // 0.44.0: chapter versions under versions/; Git tools removed from the server.
 // 0.45.0: backups and AI snapshots are written under penwright/, not .penwright/.
-export const MCP_SETUP_VERSION = '0.45.0';
+// 0.46.0: unified MCP dialog (Antigravity + Claude Desktop/Code + Cursor),
+// 11 curated presets, figure-image round-trip + DOCX caption/bookmark export.
+export const MCP_SETUP_VERSION = '0.46.0';
 
 /**
  * Key/name this app registers itself under in every MCP host — Cursor's

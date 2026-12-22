@@ -7,7 +7,7 @@
 A WYSIWYG editor for [Typst](https://typst.app) documents — on the Mac, and for writing on the iPad.
 From academic theses to design-grade magazines, brochures and reports.
 
-![version](https://img.shields.io/badge/version-0.22.0-3b6ea5)
+![version](https://img.shields.io/badge/version-0.23.0-3b6ea5)
 ![platform](https://img.shields.io/badge/macOS-Apple%20Silicon-111111?logo=apple)
 ![iPad](https://img.shields.io/badge/iPad-writing%20host-111111?logo=apple)
 ![license](https://img.shields.io/badge/license-PolyForm%20Strict%201.0.0-3fa45b)
@@ -171,10 +171,10 @@ The in-app User Guide is `documentation/handbook.md` (English) and
 
 ## Status
 
-Pre-release **0.22.0**. macOS / Apple Silicon (`Penwright-0.22.0-arm64.dmg`), Developer-ID signed, not notarized. First launch may need
+Pre-release **0.23.0**. macOS / Apple Silicon (`Penwright-0.23.0-arm64.dmg`), Developer-ID signed, not notarized. First launch may need
 Finder → right-click → Open. Styled WYSIWYG sheet view with live `style.json`/`style.typ` design mirror, bundled OFL fonts, real PDF page markers beside headings, anchored link popover, cross-mark Find & Replace, document stats & word goal, clean HTML paste, upgraded DOCX export (headers/footers, Word comments, internal cross-references, table column widths), unified History, hardened style/backup guards, and Dropbox/cloud conflict detection & diff dialog.
 
-The iPad app installed on the paired **iPad Air 11** is **0.22.0** (development
+The iPad app installed on the paired **iPad Air 11** is **0.23.0** (development
 profile, not the App Store), now featuring an **in-process Typst 0.15.1 live PDF preview** (offline with bundled OFL fonts & `@preview` packages), PDF export into the project folder, project-wide search, and Dropbox/cloud sync conflict handling. Chat, design studio and the draft tree stay on the Mac. The first launch may ask you to trust the developer under Settings →
 General → VPN & Device Management. Windows is scaffolded (unverified on a real device).
 
