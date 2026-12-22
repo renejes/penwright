@@ -269,9 +269,13 @@ function inferStaticWeight(filename: string): string {
 
 /**
  * Generates `@font-face` rules for every bundled OFL font file (all weights +
- * italics, including variable weight ranges) over `penwright-font://`.
+ * italics, including variable weight ranges). Defaults to `penwright-font://`
+ * (Electron); pass `resolveUrl` for other hosts (e.g. iPad data URLs).
  */
-export function buildBundledFontFaces(fonts: readonly BundledFontEntry[]): string {
+export function buildBundledFontFaces(
+  fonts: readonly BundledFontEntry[],
+  resolveUrl?: (slug: string, file: string) => string | null,
+): string {
   const rules: string[] = [];
   for (const f of fonts) {
     const family = f.family.replace(/["'<>;{}()\\]/g, '').trim();
@@ -283,7 +287,10 @@ export function buildBundledFontFaces(fonts: readonly BundledFontEntry[]): strin
       const weight = isVariable ? '100 900' : inferStaticWeight(file);
       const ext = file.split('.').pop()?.toLowerCase();
       const fmt = ext === 'otf' ? 'opentype' : ext === 'woff2' ? 'woff2' : ext === 'woff' ? 'woff' : 'truetype';
-      const url = `penwright-font://${encodeURIComponent(f.slug)}/${encodeURIComponent(file)}`;
+      const url = resolveUrl
+        ? resolveUrl(f.slug, file)
+        : `penwright-font://${encodeURIComponent(f.slug)}/${encodeURIComponent(file)}`;
+      if (!url) continue;
       rules.push(
         `@font-face { font-family: ${JSON.stringify(family)}; src: url("${url}") format("${fmt}"); font-weight: ${weight}; font-style: ${italic ? 'italic' : 'normal'}; font-display: swap; }`,
       );

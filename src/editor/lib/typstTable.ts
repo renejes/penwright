@@ -11,7 +11,13 @@ import { Extension } from '@tiptap/core';
 import { Table, TableRow, TableCell, TableHeader } from '@tiptap/extension-table';
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { selectedRect } from '@tiptap/pm/tables';
-import { shiftTableColumn } from '../../shared/tableParams';
+import {
+  shiftTableColumn,
+  getTableColumnMeta,
+  setTableColumnAlign,
+  setTableColumnWidth,
+  setTableBooktabs,
+} from '../../shared/tableParams';
 import { attachFieldPopup } from './fieldPopup';
 import { attachFloating, closeOnOutside, type FloatingHandle } from './popupAnchor';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
@@ -321,6 +327,105 @@ function buildTableDecorations(doc: PmNode, tiptapEditor: Editor): DecorationSet
             actions.appendChild(captionBtn);
 
             dropdownEl.appendChild(actions);
+
+            // ── Column alignment, width & academic booktabs rules ──
+            let activeCol = 0;
+            try {
+              const rect = selectedRect(view.state);
+              if (rect.tableStart - 1 === pos) activeCol = Math.min(Math.max(0, rect.left), Math.max(0, cols - 1));
+            } catch { /* selection outside this table → default to column 0 */ }
+
+            const updateTableParams = (updater: (cur: string, numCols: number) => string) => {
+              const live = view.state.doc.nodeAt(pos);
+              if (!live) return;
+              const liveCols = live.child(0)?.childCount ?? cols;
+              const cur = typeof live.attrs.params === 'string' ? live.attrs.params : '';
+              const next = updater(cur, liveCols);
+              if (next !== cur) {
+                view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, { ...live.attrs, params: next }));
+              }
+            };
+
+            const colDivider = document.createElement('div');
+            colDivider.className = 'table-settings-divider';
+            dropdownEl.appendChild(colDivider);
+
+            const colHeader = document.createElement('div');
+            colHeader.className = 'table-settings-subhead';
+            colHeader.textContent = t().editorLib.tableColumnSection(activeCol + 1);
+            dropdownEl.appendChild(colHeader);
+
+            const initialParams = typeof tableNode.attrs.params === 'string' ? tableNode.attrs.params : '';
+            const meta = getTableColumnMeta(initialParams, cols);
+
+            // Alignment pills
+            const alignLabel = document.createElement('div');
+            alignLabel.className = 'table-settings-field-label';
+            alignLabel.textContent = t().editorLib.tableAlignLabel;
+            dropdownEl.appendChild(alignLabel);
+
+            const alignGroup = document.createElement('div');
+            alignGroup.className = 'table-settings-pills';
+            const alignChoices: Array<{ value: 'left' | 'center' | 'right'; label: string }> = [
+              { value: 'left', label: t().editorLib.imageAlignLeft },
+              { value: 'center', label: t().editorLib.imageAlignCenter },
+              { value: 'right', label: t().editorLib.imageAlignRight },
+            ];
+            for (const ch of alignChoices) {
+              const pill = document.createElement('button');
+              pill.type = 'button';
+              pill.className = 'table-settings-pill';
+              if (meta.aligns[activeCol] === ch.value) pill.classList.add('active');
+              pill.textContent = ch.label;
+              pill.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                updateTableParams((cur, n) => setTableColumnAlign(cur, activeCol, n, ch.value));
+                alignGroup.querySelectorAll('.table-settings-pill').forEach((b) => b.classList.remove('active'));
+                pill.classList.add('active');
+              });
+              alignGroup.appendChild(pill);
+            }
+            dropdownEl.appendChild(alignGroup);
+
+            // Column width pills
+            const widthLabel = document.createElement('div');
+            widthLabel.className = 'table-settings-field-label';
+            widthLabel.textContent = t().editorLib.tableWidthLabel;
+            dropdownEl.appendChild(widthLabel);
+
+            const widthGroup = document.createElement('div');
+            widthGroup.className = 'table-settings-pills';
+            const widthChoices = ['auto', '1fr', '2fr', '25%', '50%'];
+            for (const w of widthChoices) {
+              const pill = document.createElement('button');
+              pill.type = 'button';
+              pill.className = 'table-settings-pill';
+              if (meta.widths[activeCol] === w) pill.classList.add('active');
+              pill.textContent = w;
+              pill.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                updateTableParams((cur, n) => setTableColumnWidth(cur, activeCol, n, w));
+                widthGroup.querySelectorAll('.table-settings-pill').forEach((b) => b.classList.remove('active'));
+                pill.classList.add('active');
+              });
+              widthGroup.appendChild(pill);
+            }
+            dropdownEl.appendChild(widthGroup);
+
+            // Booktabs toggle
+            const booktabsLabel = document.createElement('label');
+            booktabsLabel.className = 'table-settings-check';
+            const booktabsBox = document.createElement('input');
+            booktabsBox.type = 'checkbox';
+            booktabsBox.checked = meta.booktabs;
+            booktabsBox.addEventListener('change', () => {
+              updateTableParams((cur, n) => setTableBooktabs(cur, n, booktabsBox.checked));
+            });
+            const booktabsText = document.createElement('span');
+            booktabsText.textContent = t().editorLib.tableBooktabsToggle;
+            booktabsLabel.appendChild(booktabsBox);
+            booktabsLabel.appendChild(booktabsText);
+            dropdownEl.appendChild(booktabsLabel);
 
             // Divider
             const divider = document.createElement('div');

@@ -5,9 +5,33 @@
 
 mod typst_world;
 
+use std::fs;
+use std::path::PathBuf;
 use std::sync::Arc;
+use base64::Engine as _;
 use tauri::{Manager, State};
 use typst_world::{CompileResponse, FilePayload, SharedTypstEngine, TypstEngine};
+
+#[tauri::command]
+fn typst_read_bundled_font(app: tauri::AppHandle, rel: String) -> Result<String, String> {
+    if rel.is_empty() || rel.starts_with('/') || rel.contains("..") || rel.contains('\\') {
+        return Err("Invalid font path".to_string());
+    }
+    let resource_dir = app
+        .path()
+        .resource_dir()
+        .map_err(|e| format!("Resource dir unavailable: {e}"))?;
+    let candidates: [PathBuf; 2] = [
+        resource_dir.join("resources").join("fonts").join(&rel),
+        resource_dir.join("fonts").join(&rel),
+    ];
+    let target = candidates
+        .into_iter()
+        .find(|p| p.is_file())
+        .ok_or_else(|| format!("Bundled font not found: {rel}"))?;
+    let raw = fs::read(&target).map_err(|e| format!("Failed reading font {rel}: {e}"))?;
+    Ok(base64::engine::general_purpose::STANDARD.encode(raw))
+}
 
 #[tauri::command]
 fn typst_sync_files(
@@ -66,6 +90,7 @@ pub fn run() {
             typst_remove_file,
             typst_clear_files,
             typst_compile,
+            typst_read_bundled_font,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Penwright iPad");

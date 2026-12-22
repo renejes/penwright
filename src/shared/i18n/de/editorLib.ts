@@ -119,6 +119,11 @@ export const editorLib: EditorLibMessages = {
   imageAlignCenter: 'Zentriert',
   imageAlignRight: 'Rechts',
   imageAlignTooltip: 'Ausrichtung {label}',
+  imageCaptionLabel: 'Unterschrift',
+  imageCaptionPlaceholder: 'Abbildungsunterschrift (optional)',
+  imageLabelLabel: 'Label',
+  imageLabelPlaceholder: 'z. B. fig:ergebnis',
+  imageFigurePrefix: 'Abbildung',
   imageNoImage: 'Kein Bild',
 
   // Footnote popup
@@ -145,6 +150,10 @@ export const editorLib: EditorLibMessages = {
   tableCaptionEmpty: 'Tabellenunterschrift hinzufügen…',
   tableLabelField: 'Label',
   tableLabelHint: 'Optional, z. B. tbl:ergebnisse (zitierbar mit @tbl:ergebnisse)',
+  tableColumnSection: (col: number) => `Spalte ${col}`,
+  tableAlignLabel: 'Ausrichtung',
+  tableWidthLabel: 'Spaltenbreite',
+  tableBooktabsToggle: 'Buchtabellen-Linien (akademisch)',
   tableDelete: 'Tabelle löschen',
 
   // Outline (#outline)

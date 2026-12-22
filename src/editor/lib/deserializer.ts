@@ -579,8 +579,8 @@ function parseBlock(block: string): TipTapNode | TipTapNode[] | null {
   const alignNode = parseAlignedBlock(block);
   if (alignNode) return alignNode;
 
-  // 7. Image: #image("path") with optional alt: "…" and width: … args
-  const imageAttrs = parseImageCall(block);
+  // 7. Image: #image("path") or simple #figure(image("path", ...), caption: [...]) <label>
+  const imageAttrs = parseImageCall(block) ?? parseImageFigure(block);
   if (imageAttrs) {
     return { type: 'image', attrs: imageAttrs };
   }
@@ -1018,6 +1018,39 @@ function parseImageCall(src: string): { src: string; width: string | null; alt: 
     src: m[1],
     width: widthMatch ? widthMatch[1].trim() : null,
     alt: altMatch ? altMatch[1].replace(/\\(["\\])/g, '$1') : null,
+  };
+}
+
+/**
+ * Unwraps a simple `#figure(image("path", ...), caption: [...]) <label>` into
+ * an editable image node with caption & label. Refuses complex figures (extra
+ * figure params like `placement:` / `gap:` / `supplement:`, `caption: "..."`
+ * expressions, or nested brackets inside caption) so custom layouts stay
+ * verbatim and 100 % round-trip safe.
+ */
+function parseImageFigure(src: string): {
+  src: string;
+  width: string | null;
+  alt: string | null;
+  caption: string | null;
+  label: string | null;
+} | null {
+  const m = src.match(
+    /^#figure\(\s*image\("([^"]+)"((?:\s*,\s*(?:alt:\s*"(?:[^"\\]|\\.)*"|width:\s*[^,)]+))*)\s*\)(?:\s*,\s*caption:\s*\[([^\[\]]*)\])?\s*\)(?:\s*<([A-Za-z][A-Za-z0-9_.:-]*)>)?\s*$/,
+  );
+  if (!m) return null;
+  const tail = m[2] ?? '';
+  const altMatch = tail.match(/alt:\s*"((?:[^"\\]|\\.)*)"/);
+  const widthMatch = tail.match(/width:\s*([^,)]+)/);
+  const caption = m[3] !== undefined ? m[3].trim() : null;
+  const label = m[4] ? m[4].trim() : null;
+  if (!caption && !label) return null;
+  return {
+    src: m[1],
+    width: widthMatch ? widthMatch[1].trim() : null,
+    alt: altMatch ? altMatch[1].replace(/\\(["\\])/g, '$1') : null,
+    caption: caption || null,
+    label,
   };
 }
 

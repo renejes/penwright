@@ -31,7 +31,9 @@ function isPathWithinProject(filePath: string): boolean {
   const projectRoot = appState.projectDir || (appState.currentFilePath ? path.dirname(appState.currentFilePath) : null);
   return isPathWithin(filePath, projectRoot);
 }
-import { handleRequestCitations, getExportableSections, runFilteredExport, preflightPrintImages, type ExportConfig } from './importExport';
+import { handleRequestCitations, getExportableSections, runFilteredExport, preflightPrintImages, preflightExport, type ExportConfig } from './importExport';
+import { buildProjectOverview } from '../shared/projectOverview';
+import { countCitationUsage } from '../shared/citationUsage';
 import { handleCreateProject, handlePickImage, handleDropImage, handleDropImagePath, handleRequestSettings, handleUpdateSettings, readDirTree, openProject, openSampleProject, handleNewFolder, handleNewLooseFile, handleAddAssets, pickAssetPath } from './projectManager';
 import { buildGallery, createFromPreset, saveProjectAsPreset, deleteUserPreset, listPresetStyles, getPresetStyle, renderPresetPreview } from './presetManager';
 import {
@@ -1702,6 +1704,56 @@ export function setupIPC(): void {
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : String(err) };
     }
+  });
+
+  // ─── Project Overview (Outline + Total Word Count) & Citation Usage ───
+  ipcMain.handle('project:getOverview', () => {
+    if (!appState.currentFilePath) return null;
+    const projectDir = appState.projectDir || path.dirname(appState.currentFilePath);
+    const rootFile = findRootFile(appState.currentFilePath);
+    const rootRel = path.relative(projectDir, rootFile).split(path.sep).join('/');
+    const openRel = path.relative(projectDir, appState.currentFilePath).split(path.sep).join('/');
+    return buildProjectOverview(
+      rootRel,
+      (rel) => {
+        const abs = path.resolve(projectDir, rel);
+        if (!isPathWithin(abs, projectDir)) return null;
+        try { return fs.readFileSync(abs, 'utf-8'); } catch { return null; }
+      },
+      { openRel, openContent: appState.currentContent },
+    );
+  });
+
+  ipcMain.handle('project:getCitationUsage', () => {
+    const projectDir = appState.projectDir || (appState.currentFilePath ? path.dirname(appState.currentFilePath) : null);
+    if (!projectDir) return { counts: {} };
+    const files = new Map<string, string>();
+    const skip = new Set(['.git', '.penwright', 'penwright', 'versions', 'node_modules', 'assets', 'sources', 'comments']);
+    const walk = (dir: string, depth: number) => {
+      if (depth > 5) return;
+      let entries: fs.Dirent[];
+      try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+      for (const entry of entries) {
+        if (entry.name.startsWith('.') || skip.has(entry.name)) continue;
+        const abs = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          walk(abs, depth + 1);
+        } else if (entry.isFile() && entry.name.endsWith('.typ') && entry.name !== 'style.typ') {
+          const rel = path.relative(projectDir, abs).split(path.sep).join('/');
+          if (appState.currentFilePath && path.resolve(abs) === path.resolve(appState.currentFilePath)) {
+            files.set(rel, appState.currentContent);
+          } else {
+            try { files.set(rel, fs.readFileSync(abs, 'utf-8')); } catch { /* ignore */ }
+          }
+        }
+      }
+    };
+    walk(projectDir, 0);
+    return { counts: countCitationUsage(files) };
+  });
+
+  ipcMain.handle('export:preflight', (_event, config: ExportConfig) => {
+    return preflightExport(config);
   });
 
   // ─── Crash Reports ─────────────────────────────

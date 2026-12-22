@@ -288,11 +288,12 @@ Im **Look-Designer** (Doppelklick auf `style.typ`) -> Abschnitt **„Aus Preset 
 
 Die Sidebar hat **drei klare Tabs**:
 
-### 1. Dokument (Gliederung · Kapitel · Dateien)
-Bündelt alles rund um Struktur und Dateien in drei einklappbaren Bereichen:
+### 1. Dokument (Gliederung · Kapitel · Quellen · Dateien)
+Bündelt alles rund um Struktur, Literatur und Dateien in einklappbaren Bereichen:
 
-- **Gliederung (Outline):** Live Heading-Hierarchie (H1 -> H2 -> H3), Klick navigiert zum Heading; **per Drag umsortieren** (die ganze Sektion wandert mit); Hover-Pfeil **↪** findet Backlinks im ganzen Projekt.
+- **Gliederung (Outline):** Live Heading-Hierarchie (H1 -> H2 -> H3) mit Umschalter **Kapitel | Dokument** bei Mehrkapitel-Projekten; Klick navigiert direkt (auch kapitelübergreifend); **per Drag umsortieren** im Kapitel; Hover-Pfeil **↪** findet Backlinks im ganzen Projekt.
 - **Kapitel (`#include`):** Erscheint automatisch bei Mehrkapitel-Projekten — Pfeile zum Umsortieren, `×` zum Entfernen, `+ Kapitel hinzufügen`. Der Kapitel-Look lebt in der Statusleiste (`Kapitel-Look ▾` + `✎`).
+- **Quellen (`.bib`):** Erscheint automatisch bei Projekten mit Literaturverzeichnis — Live-Suche, Filter (**Alle | Zitiert | Ungenutzt**), Zitier-Zähler (Klick zeigt Fundstellen), **Zitieren** (fügt `@citekey` am Cursor ein) und **PDF** (öffnet direkt die verknüpfte apROPos-/Zotero-/`sources/`-PDF).
 - **Dateien & Assets:** Rekursiver Dateibaum, **Neuer Ordner**, **Asset hinzufügen** (kopiert nach `assets/`), leere Ordner (`assets/`, `sources/`) bleiben sichtbar, Bilder per Drag & Drop in den Editor ziehbar, Rechtsklick → „In neuem Tab öffnen“.
 
 ### 2. Kommentare
@@ -505,6 +506,7 @@ Bei Multi-Chapter-Projekten oeffnen **File -> Export PDF** oder **Export DOCX** 
 - **Die zu exportierenden Kapitel** per Checkbox auswaehlst — jedes Kapitel zeigt seine erste H1 als Titel
 - Das **Literaturverzeichnis** ein-/ausschalten kannst
 - Per **alle / keine**-Shortcuts schnell die Auswahl steuern kannst
+- Einen automatischen **Preflight-Check** siehst, der vor PDF- und DOCX-Export auf fehlende `@`-Zitate/Querverweise, fehlende Bilddateien und offene Kommentare hinweist (jeder Eintrag springt per Klick direkt zur Stelle)
 
 Titelseite, Abstract und alles ausserhalb von `#include` werden immer mit-exportiert. **PDF oeffnet diesen Dialog immer**, auch bei einem Ein-Datei-Dokument, weil die Druckoptionen hier liegen. Nur ein DOCX-Export aus einer einzelnen Datei geht direkt zum Save-Dialog.
 

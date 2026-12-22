@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from '@shared/i18n/store.svelte';
+  import type { PreflightIssue, PreflightResult } from '@shared/exportPreflight';
   import { untrack } from 'svelte';
 
   interface Chapter {
@@ -26,9 +27,10 @@
     initialFormat: 'pdf' | 'docx';
     sections: Sections;
     onClose: () => void;
+    onJumpToIssue?: (issue: PreflightIssue) => void;
   }
 
-  let { initialFormat, sections, onClose }: Props = $props();
+  let { initialFormat, sections, onClose, onJumpToIssue }: Props = $props();
 
   let format: 'pdf' | 'docx' = $state(untrack(() => initialFormat));
   let selectedIncludes: Set<string> = $state(untrack(() => new Set(sections.chapters.map(c => c.includePath))));
@@ -48,12 +50,48 @@
   let binding = $state(untrack(() => pd.binding || '5mm'));
   let rememberDefault = $state(false);
   let preflightWarnings: string[] = $state([]);
+  let docPreflight = $state<PreflightResult | null>(null);
+  let docPreflightLoading = $state(true);
 
   const effectiveBleed = $derived(bleedChoice === 'custom' ? (bleedCustom.trim() || '3mm') : bleedChoice);
 
   const api = (window as unknown as { electronAPI: {
     invoke(channel: string, ...args: unknown[]): Promise<unknown>;
   } }).electronAPI;
+
+  // General document preflight (missing citations/refs, missing images, open comments)
+  let docPreflightToken = 0;
+  $effect(() => {
+    const sel = selectedIncludes.size === sections.chapters.length ? null : Array.from(selectedIncludes);
+    const bib = includeBibliography;
+    const fmt = format;
+    const token = ++docPreflightToken;
+    docPreflightLoading = true;
+    api.invoke('export:preflight', { format: fmt, selectedIncludes: sel, includeBibliography: bib })
+      .then((r) => {
+        if (token === docPreflightToken) {
+          docPreflight = r as PreflightResult;
+          docPreflightLoading = false;
+        }
+      })
+      .catch(() => {
+        if (token === docPreflightToken) {
+          docPreflight = null;
+          docPreflightLoading = false;
+        }
+      });
+  });
+
+  function issueKindLabel(kind: PreflightIssue['kind']): string {
+    if (kind === 'missing-ref') return t().exportDialog.preflight.missingRef;
+    if (kind === 'missing-image') return t().exportDialog.preflight.missingImage;
+    return t().exportDialog.preflight.openComment;
+  }
+
+  function jumpTo(issue: PreflightIssue) {
+    onClose();
+    onJumpToIssue?.(issue);
+  }
 
   // Coarse dpi pre-flight: re-run whenever print mode / format / chapter
   // selection changes. A token guards against out-of-order async results.
@@ -218,6 +256,36 @@
         </div>
       </div>
       {/if}
+
+      <!-- Pre-export Preflight (PDF & DOCX) -->
+      <div class="block">
+        <div class="block-label">{t().exportDialog.preflight.label}</div>
+        {#if docPreflightLoading}
+          <div class="preflight-status checking">{t().exportDialog.preflight.checking}</div>
+        {:else if docPreflight && docPreflight.issues.length === 0}
+          <div class="preflight-status ok">✓ {t().exportDialog.preflight.ok}</div>
+        {:else if docPreflight}
+          <div class="preflight-warn doc-preflight">
+            <div class="preflight-title">⚠ {t().exportDialog.preflight.issuesCount(docPreflight.issues.length)}</div>
+            <ul class="preflight-list">
+              {#each docPreflight.issues.slice(0, 20) as issue}
+                <li>
+                  <button
+                    type="button"
+                    class="preflight-jump"
+                    onclick={() => jumpTo(issue)}
+                    title={t().exportDialog.preflight.jumpTitle}
+                  >
+                    <span class="pf-kind">{issueKindLabel(issue.kind)}</span>
+                    <span class="pf-target">{issue.target}</span>
+                    <span class="pf-loc">{issue.relPath}{issue.line ? `:${issue.line}` : ''}</span>
+                  </button>
+                </li>
+              {/each}
+            </ul>
+          </div>
+        {/if}
+      </div>
 
       <!-- Print mode (PDF only) -->
       {#if format === 'pdf'}
@@ -505,6 +573,68 @@
     font-size: 11px;
     color: #8a6d3b;
     font-family: 'SF Mono', monospace;
+  }
+  .preflight-status {
+    font-size: 12px;
+    padding: 7px 10px;
+    border-radius: 6px;
+  }
+  .preflight-status.checking {
+    background: #f5f5f7;
+    color: #71717a;
+  }
+  .preflight-status.ok {
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    color: #166534;
+  }
+  .doc-preflight .preflight-list {
+    list-style: none;
+    padding-left: 0;
+    margin-top: 6px;
+    max-height: 150px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-family: inherit;
+  }
+  .preflight-jump {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 4px 6px;
+    border: none;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.7);
+    color: #6b4e16;
+    font: inherit;
+    font-size: 11.5px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .preflight-jump:hover {
+    background: #ffffff;
+    color: var(--accent, #c2410c);
+  }
+  .pf-kind {
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  .pf-target {
+    font-family: 'SF Mono', Menlo, monospace;
+    font-size: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+    flex: 1;
+  }
+  .pf-loc {
+    font-size: 10.5px;
+    color: #8a6d3b;
+    flex-shrink: 0;
   }
   .print-hint { margin-top: 2px; }
 

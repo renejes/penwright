@@ -127,6 +127,11 @@ export const editorLib = {
   imageAlignCenter: 'Center',
   imageAlignRight: 'Right',
   imageAlignTooltip: 'Align {label}',
+  imageCaptionLabel: 'Caption',
+  imageCaptionPlaceholder: 'Figure caption (optional)',
+  imageLabelLabel: 'Label',
+  imageLabelPlaceholder: 'e.g. fig:results',
+  imageFigurePrefix: 'Figure',
   imageNoImage: 'No image',
 
   // Footnote popup
@@ -153,6 +158,10 @@ export const editorLib = {
   tableCaptionEmpty: 'Add table caption…',
   tableLabelField: 'Label',
   tableLabelHint: 'Optional, e.g. tbl:results (referenced via @tbl:results)',
+  tableColumnSection: (col: number) => `Column ${col}`,
+  tableAlignLabel: 'Alignment',
+  tableWidthLabel: 'Column width',
+  tableBooktabsToggle: 'Booktabs rules (academic)',
   tableDelete: 'Delete Table',
 
   // Outline (#outline)

@@ -137,11 +137,25 @@ function serializeNode(node: TipTapNode): string {
       const width = node.attrs?.width as string | null;
       const align = node.attrs?.align as string | null;
       const alt = (node.attrs?.alt as string | null) || null;
+      const caption = ((node.attrs?.caption as string | null) || '').trim();
+      const label = ((node.attrs?.label as string | null) || '').trim().replace(/^<|>$/g, '');
       // alt is a real Typst #image param (accessibility) — it used to be
       // silently dropped on save even though the image dialog writes it.
       const args = [`"${src}"`];
       if (alt) args.push(`alt: ${typstStr(alt)}`);
       if (width) args.push(`width: ${width}`);
+
+      if (caption || label) {
+        const figArgs = [`image(${args.join(', ')})`];
+        if (caption) figArgs.push(`caption: [${caption}]`);
+        let figCode = `#figure(${figArgs.join(', ')})`;
+        if (label) figCode += ` <${label}>`;
+        if (align && align !== 'left' && align !== 'center') {
+          return `#align(${align})[${figCode}]`;
+        }
+        return figCode;
+      }
+
       const imageCode = `#image(${args.join(', ')})`;
       if (align && align !== 'left') {
         return `#align(${align})[${imageCode}]`;

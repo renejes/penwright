@@ -6,31 +6,56 @@
    *   2. Chapters (shown when the open file contains `#include` directives)
    *   3. Files & Assets (project tree, +Folder / +File / +Asset)
    */
+  import { onMount, onDestroy } from 'svelte';
   import type { Editor } from '@tiptap/core';
+  import type { ProjectOverview } from '@shared/projectOverview';
+  import { getCitationEntries, onCitationEntriesUpdate } from '../../editor/lib/citationSuggestion';
   import { t } from '@shared/i18n/store.svelte';
   import Sidebar from './Sidebar.svelte';
   import OutlinePanel from './OutlinePanel.svelte';
   import IncludesPanel from './IncludesPanel.svelte';
+  import SourcesPanel from './SourcesPanel.svelte';
 
   let {
     editor,
     editorVersion = 0,
+    docVersion = 0,
     content = '',
     currentFile = '',
+    overview = null,
     onFileOpen,
+    onOpenChapterHeading,
+    onOpenPdf,
     onContextMenu,
   }: {
     editor: Editor | null;
     editorVersion: number;
+    docVersion?: number;
     content: string;
     currentFile: string;
+    overview?: ProjectOverview | null;
     onFileOpen: (path: string) => void;
+    onOpenChapterHeading?: (relPath: string, title: string) => void;
+    onOpenPdf?: (path: string) => void;
     onContextMenu?: (e: MouseEvent, path: string) => void;
   } = $props();
 
   let showOutline = $state(true);
   let showChapters = $state(true);
+  let showSources = $state(false);
   let showFiles = $state(true);
+  let sourcesCount = $state(getCitationEntries().length);
+
+  let unsubSources: (() => void) | null = null;
+  onMount(() => {
+    sourcesCount = getCitationEntries().length;
+    unsubSources = onCitationEntriesUpdate((list) => {
+      sourcesCount = list.length;
+    });
+  });
+  onDestroy(() => {
+    unsubSources?.();
+  });
 
   let hasIncludes = $derived(/^#include\s+"[^"]+"/m.test(content));
 </script>
@@ -48,7 +73,7 @@
     </button>
     {#if showOutline}
       <div class="doc-section-body doc-outline-body">
-        <OutlinePanel {editor} {editorVersion} />
+        <OutlinePanel {editor} {editorVersion} {overview} {currentFile} {onOpenChapterHeading} />
       </div>
     {/if}
   </section>
@@ -67,6 +92,31 @@
       {#if showChapters}
         <div class="doc-section-body doc-chapters-body">
           <IncludesPanel {content} {currentFile} />
+        </div>
+      {/if}
+    </section>
+  {/if}
+
+  {#if sourcesCount > 0}
+    <section class="doc-section" class:open={showSources} class:compact={true}>
+      <button
+        type="button"
+        class="doc-section-head"
+        onclick={() => { showSources = !showSources; }}
+        aria-expanded={showSources}
+      >
+        <span class="chev">{showSources ? '▾' : '▸'}</span>
+        <span>{t().app.navSources}</span>
+        <span class="section-count">{sourcesCount}</span>
+      </button>
+      {#if showSources}
+        <div class="doc-section-body doc-sources-body">
+          <SourcesPanel
+            {editor}
+            {docVersion}
+            {onOpenPdf}
+            onEntriesCountChange={(n) => { sourcesCount = n; }}
+          />
         </div>
       {/if}
     </section>
@@ -157,6 +207,20 @@
 
   .doc-chapters-body {
     max-height: 28vh;
+  }
+
+  .doc-sources-body {
+    max-height: 36vh;
+  }
+
+  .section-count {
+    margin-left: auto;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--ink-subtle, #71717a);
+    background: #ececef;
+    padding: 0 5px;
+    border-radius: 999px;
   }
 
   .doc-files-body {

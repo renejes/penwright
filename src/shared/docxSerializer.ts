@@ -1450,6 +1450,27 @@ function convertNode(
     case 'image': {
       const imgParagraph = convertImage(node, baseDir);
       if (imgParagraph) elements.push(imgParagraph);
+      const a = node.attrs ?? {};
+      const capSrc = typeof a.caption === 'string' ? a.caption.trim() : '';
+      const lbl = typeof a.label === 'string' ? a.label.trim() : '';
+      if (capSrc || lbl) {
+        const words = refWords(activeCtx?.resolved.lang ?? 'en');
+        const target = lbl ? activeCtx?.labelMap.get(lbl) : undefined;
+        const seq = activeCtx ? ++activeCtx.figureSeq : '';
+        const num = target?.n ?? seq;
+        const fn: FnState = { footnotes, id: footnoteId };
+        const capSize = Math.max(18, (activeCtx?.resolved.bodySize ?? 22) - 2);
+        const capRuns = capSrc ? parseInlineTypst(capSrc, { italics: true, size: capSize, color: '666666' }, fn) : [];
+        footnoteId = fn.id;
+        const labelRun = new TextRun({ text: `${words.figure} ${num}`.trim() + (capRuns.length ? ': ' : ''), bold: true, size: capSize, color: '666666' });
+        elements.push(new Paragraph({
+          style: 'Caption',
+          children: [
+            ...(lbl ? [new Bookmark({ id: refBookmarkId(lbl), children: [labelRun] })] : [labelRun]),
+            ...capRuns,
+          ],
+        }));
+      }
       break;
     }
 

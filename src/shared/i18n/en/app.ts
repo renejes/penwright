@@ -15,6 +15,7 @@ export const app = {
   navFiles: 'Files',
   navOutline: 'Outline',
   navChapters: 'Chapters',
+  navSources: 'Sources',
   navProject: 'History',
   navComments: 'Comments',
 
@@ -38,12 +39,15 @@ export const app = {
   minRead: (m: number) => `${m} min read`,
   readingTimeTitle: 'Word & character count · click for details and word goal',
   statsTitle: 'Document statistics',
+  statsChapterSection: 'Current chapter',
+  statsProjectSection: (chapters: number) => `Whole project (${chapters} chapters)`,
   statsWords: 'Words',
   statsCharsWithSpaces: 'Characters (with spaces)',
   statsCharsNoSpaces: 'Characters (no spaces)',
   statsParagraphs: 'Paragraphs',
   statsReadingTime: 'Reading time',
   statsWordGoal: 'Word goal',
+  statsProjectWordGoal: 'Project word goal',
   statsWordGoalPlaceholder: 'e.g. 3000',
   statsClearGoal: 'Clear',
   /** Advisory: what the connected AI is touching. Display only. */

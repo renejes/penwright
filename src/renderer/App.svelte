@@ -80,6 +80,8 @@
     type BundledFontEntry,
   } from '../shared/editorStyle';
   import type { ProjectStyle } from '../shared/styleTypes';
+  import type { ProjectOverview } from '../shared/projectOverview';
+  import type { PreflightIssue } from '../shared/exportPreflight';
 
   // ─── Local State ───────────────────────────────
   let editorElement: HTMLDivElement;
@@ -104,8 +106,18 @@
 
   // WYSIWYG design mirror: reflects the project's style.json (or inferred
   // style.typ) + active chapter section-style onto `.editor-container` via
-  // `--ed-*` CSS variables. Default ON; one-click toggle in the status bar.
-  let editorDesignMirror = $state(true);
+  // `--ed-*` CSS variables. Supported on both Mac (default ON) and iPad
+  // (default OFF, opt-in via status bar toggle); persisted per device.
+  function loadDesignMirrorPref(): boolean {
+    try {
+      const saved = localStorage.getItem('penwright:designMirror');
+      if (saved === '1') return true;
+      if (saved === '0') return false;
+    } catch { /* ignore */ }
+    return !isIpadHost();
+  }
+  let editorDesignMirror = $state(loadDesignMirrorPref());
+  let ipadFontsLoaded = false;
   let editorStyleVars = $state<Record<string, string>>({});
   let hasEditorDesign = $derived(Object.keys(editorStyleVars).length > 0);
   let editorContainerStyle = $derived.by(() => {
@@ -118,8 +130,37 @@
     return parts.join('; ');
   });
 
+  function toggleDesignMirror() {
+    editorDesignMirror = !editorDesignMirror;
+    try {
+      localStorage.setItem('penwright:designMirror', editorDesignMirror ? '1' : '0');
+    } catch { /* ignore */ }
+    if (editorDesignMirror && isIpadHost()) {
+      void ensureIpadBundledFonts();
+    }
+  }
+
+  async function ensureIpadBundledFonts(): Promise<void> {
+    if (!isIpadHost() || ipadFontsLoaded) return;
+    ipadFontsLoaded = true;
+    try {
+      const api = (window as unknown as {
+        electronAPI?: { invoke(channel: string, ...args: unknown[]): Promise<unknown> };
+      }).electronAPI;
+      const css = await api?.invoke('app:getIpadFontsCss') as string | undefined;
+      if (!css) return;
+      let tag = document.getElementById('pw-bundled-fonts') as HTMLStyleElement | null;
+      if (!tag) {
+        tag = document.createElement('style');
+        tag.id = 'pw-bundled-fonts';
+        document.head.appendChild(tag);
+      }
+      tag.textContent = css;
+    } catch { /* ignore */ }
+  }
+
   async function refreshEditorDesignStyle(): Promise<void> {
-    if (isIpadHost() || !hasFileOpen) {
+    if (!hasFileOpen) {
       if (Object.keys(untrack(() => editorStyleVars)).length > 0) editorStyleVars = {};
       return;
     }
@@ -127,6 +168,9 @@
       electronAPI?: { invoke(channel: string, ...args: unknown[]): Promise<unknown> };
     }).electronAPI;
     if (!api) return;
+    if (isIpadHost() && editorDesignMirror) {
+      void ensureIpadBundledFonts();
+    }
     try {
       const res = await api.invoke('style:get') as
         { style?: ProjectStyle; visualStyle?: ProjectStyle | null; initialized?: boolean } | null;
@@ -169,7 +213,7 @@
     const data = previewState.pdfData;
     const open = hasFileOpen;
     const run = ++pdfHeadingRunId;
-    if (isIpadHost() || !open || !data) {
+    if (!open || !data) {
       if (untrack(() => pdfHeadingPages).length > 0) pdfHeadingPages = [];
       return;
     }
@@ -179,7 +223,7 @@
   });
 
   $effect(() => {
-    const entries = editorDesignMirror && !isIpadHost() ? pdfHeadingPages : [];
+    const entries = editorDesignMirror ? pdfHeadingPages : [];
     const prefix = t().app.pageMarkerPrefix;
     const editor = editorRef.current;
     void i18nState.locale;
@@ -201,6 +245,7 @@
   async function loadProjectPreferences(projectDir: string) {
     if (!projectDir || projectDir === loadedPrefsForProject) return;
     loadedPrefsForProject = projectDir;
+    loadWordGoal();
     try {
       const api = (window as unknown as { electronAPI: { invoke(channel: string, ...args: unknown[]): Promise<unknown> } }).electronAPI;
       const prefs = await api.invoke('project:getPreferences') as { editorZoom?: number; pdfZoom?: number; pdfSpread?: boolean } | null;
@@ -280,17 +325,47 @@
   // (`docVersion`, bumped on `docChanged` transactions — not on cursor moves),
   // debounced so a fast typist on a long doc doesn't recount per keystroke.
   let wordStats = $state({ words: 0, charsWithSpaces: 0, charsNoSpaces: 0, paragraphs: 0, minutes: 0 });
+  let projectOverview = $state<ProjectOverview | null>(null);
+  let overviewTimer: ReturnType<typeof setTimeout> | undefined;
   let wordStatsTimer: ReturnType<typeof setTimeout> | undefined;
   let showStatsPopover = $state(false);
   let wordGoal = $state(0);
 
+  async function refreshProjectOverview() {
+    if (!hasFileOpen) {
+      projectOverview = null;
+      return;
+    }
+    try {
+      const api = (window as unknown as {
+        electronAPI?: { invoke(channel: string, ...args: unknown[]): Promise<unknown> };
+      }).electronAPI;
+      if (!api) return;
+      const ov = await api.invoke('project:getOverview') as ProjectOverview | null;
+      projectOverview = ov ?? null;
+    } catch {
+      /* keep previous overview */
+    }
+  }
+
+  $effect(() => {
+    void docVersion;
+    void hasFileOpen;
+    void tabState.currentFile;
+    clearTimeout(overviewTimer);
+    overviewTimer = setTimeout(() => { void refreshProjectOverview(); }, 500);
+    return () => clearTimeout(overviewTimer);
+  });
+
   function wordGoalStorageKey(): string {
+    if (loadedPrefsForProject) return `penwright:wordGoal:proj:${loadedPrefsForProject}`;
     return `penwright:wordGoal:${tabState.currentFile || 'default'}`;
   }
 
   function loadWordGoal() {
     try {
-      const raw = localStorage.getItem(wordGoalStorageKey());
+      const raw = localStorage.getItem(wordGoalStorageKey())
+        ?? localStorage.getItem(`penwright:wordGoal:${tabState.currentFile || 'default'}`);
       const parsed = raw ? parseInt(raw, 10) : 0;
       wordGoal = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
     } catch {
@@ -306,6 +381,10 @@
       else localStorage.removeItem(key);
     } catch { /* ignore storage quota errors */ }
   }
+
+  let effectiveGoalWords = $derived(
+    projectOverview?.multiChapter ? projectOverview.totalWords : wordStats.words,
+  );
 
   $effect(() => {
     void tabState.currentFile;
@@ -1226,6 +1305,51 @@
     handleFileOpen(filePath);
   }
 
+  async function resolveProjectFilePath(relPath: string): Promise<string> {
+    if (isIpadHost() || relPath.startsWith('/')) return relPath;
+    const projectDir = await fetchProjectDir();
+    if (!projectDir) return relPath;
+    return `${projectDir.replace(/\/+$/, '')}/${relPath.replace(/^\/+/, '')}`;
+  }
+
+  async function handleOpenChapterHeading(relPath: string, title: string) {
+    const absOrRel = await resolveProjectFilePath(relPath);
+    const normCurrent = (tabState.currentFile || '').replace(/\\/g, '/');
+    const normTarget = absOrRel.replace(/\\/g, '/');
+    const alreadyOpen = normCurrent === normTarget || normCurrent.endsWith('/' + relPath.replace(/\\/g, '/'));
+    if (!alreadyOpen) {
+      handleFileOpen(absOrRel);
+      if (title) {
+        setTimeout(() => {
+          window.dispatchEvent(new CustomEvent('penwright:project-search-jump', {
+            detail: { matchText: title, filePath: absOrRel },
+          }));
+        }, 250);
+      }
+    } else if (title) {
+      window.dispatchEvent(new CustomEvent('penwright:project-search-jump', {
+        detail: { matchText: title, filePath: absOrRel },
+      }));
+    }
+  }
+
+  async function handleJumpToPreflightIssue(issue: PreflightIssue) {
+    const absOrRel = await resolveProjectFilePath(issue.relPath);
+    handleFileOpen(absOrRel);
+    const needle = issue.kind === 'missing-ref'
+      ? issue.target
+      : issue.kind === 'missing-image'
+        ? issue.target
+        : issue.target;
+    if (needle) {
+      setTimeout(() => {
+        window.dispatchEvent(new CustomEvent('penwright:project-search-jump', {
+          detail: { matchText: needle, filePath: absOrRel },
+        }));
+      }, 250);
+    }
+  }
+
   // Nav tab (top bar): switch the sidebar to a panel; click the active one to
   // collapse the sidebar. Navigation/project panels are top-level (always
   // reachable) — distinct from "Look", which you set occasionally.
@@ -1424,9 +1548,13 @@
               <DocumentPanel
                 editor={editorRef.current}
                 editorVersion={editorVersion.value}
+                {docVersion}
                 content={tabState.currentContent}
                 currentFile={tabState.currentFile}
+                overview={projectOverview}
                 onFileOpen={handleFileOpen}
+                onOpenChapterHeading={handleOpenChapterHeading}
+                onOpenPdf={openPdfTabFromHover}
                 onContextMenu={showContextMenu}
               />
             {/if}
@@ -1618,6 +1746,7 @@
         initialFormat={exportDialogState.format}
         sections={exportDialogState.sections}
         onClose={() => { exportDialogState.show = false; }}
+        onJumpToIssue={handleJumpToPreflightIssue}
       />
     {/if}
     {#if citationHover}
@@ -1693,12 +1822,12 @@
           {t().app.agentWorking(agentActivity.what)}
         </span>
       {/if}
-      {#if hasFileOpen && (wordStats.words > 0 || wordGoal > 0)}
+      {#if hasFileOpen && (wordStats.words > 0 || wordGoal > 0 || (projectOverview?.totalWords ?? 0) > 0)}
         <div class="zoom-status-wrapper">
           <button
             class="zoom-status-btn"
             class:active={showStatsPopover}
-            class:goal-reached={wordGoal > 0 && wordStats.words >= wordGoal}
+            class:goal-reached={wordGoal > 0 && effectiveGoalWords >= wordGoal}
             onclick={() => { showStatsPopover = !showStatsPopover; showEditorZoomPopover = false; }}
             title={t().app.readingTimeTitle}
             aria-label={t().app.statsTitle}
@@ -1706,7 +1835,9 @@
             aria-expanded={showStatsPopover}
           >
             {#if wordGoal > 0}
-              {wordStats.words.toLocaleString()} / {wordGoal.toLocaleString()} {t().app.wordsLabel(wordStats.words)} ({Math.min(999, Math.round((wordStats.words / wordGoal) * 100))}%)
+              {effectiveGoalWords.toLocaleString()} / {wordGoal.toLocaleString()} {t().app.wordsLabel(effectiveGoalWords)} ({Math.min(999, Math.round((effectiveGoalWords / wordGoal) * 100))}%)
+            {:else if projectOverview?.multiChapter}
+              {wordStats.words.toLocaleString()} / {projectOverview.totalWords.toLocaleString()} {t().app.wordsLabel(projectOverview.totalWords)}
             {:else}
               {wordStats.words.toLocaleString()} {t().app.wordsLabel(wordStats.words)} · {t().app.minRead(wordStats.minutes)}
             {/if}
@@ -1715,6 +1846,9 @@
             <div class="zoom-popover-overlay" role="presentation" onclick={() => (showStatsPopover = false)}></div>
             <div class="zoom-popover stats-popover" role="dialog" aria-label={t().app.statsTitle}>
               <div class="stats-title">{t().app.statsTitle}</div>
+              {#if projectOverview?.multiChapter}
+                <div class="stats-subhead">{t().app.statsChapterSection}</div>
+              {/if}
               <div class="stats-grid">
                 <span>{t().app.statsWords}</span><strong>{wordStats.words.toLocaleString()}</strong>
                 <span>{t().app.statsCharsWithSpaces}</span><strong>{wordStats.charsWithSpaces.toLocaleString()}</strong>
@@ -1722,9 +1856,18 @@
                 <span>{t().app.statsParagraphs}</span><strong>{wordStats.paragraphs.toLocaleString()}</strong>
                 <span>{t().app.statsReadingTime}</span><strong>{t().app.minRead(wordStats.minutes)}</strong>
               </div>
+              {#if projectOverview?.multiChapter}
+                <div class="stats-subhead stats-subhead-proj">{t().app.statsProjectSection(projectOverview.chapters.length)}</div>
+                <div class="stats-grid">
+                  <span>{t().app.statsWords}</span><strong>{projectOverview.totalWords.toLocaleString()}</strong>
+                  <span>{t().app.statsCharsWithSpaces}</span><strong>{projectOverview.totalCharsWithSpaces.toLocaleString()}</strong>
+                  <span>{t().app.statsParagraphs}</span><strong>{projectOverview.totalParagraphs.toLocaleString()}</strong>
+                  <span>{t().app.statsReadingTime}</span><strong>{t().app.minRead(projectOverview.totalMinutes)}</strong>
+                </div>
+              {/if}
               <div class="stats-goal-section">
                 <label class="stats-goal-row">
-                  <span>{t().app.statsWordGoal}</span>
+                  <span>{projectOverview?.multiChapter ? t().app.statsProjectWordGoal : t().app.statsWordGoal}</span>
                   <input
                     type="number"
                     min="0"
@@ -1741,8 +1884,8 @@
                   <div class="stats-goal-bar">
                     <div
                       class="stats-goal-fill"
-                      class:complete={wordStats.words >= wordGoal}
-                      style="width: {Math.min(100, Math.round((wordStats.words / wordGoal) * 100))}%"
+                      class:complete={effectiveGoalWords >= wordGoal}
+                      style="width: {Math.min(100, Math.round((effectiveGoalWords / wordGoal) * 100))}%"
                     ></div>
                   </div>
                 {/if}
@@ -1751,11 +1894,11 @@
           {/if}
         </div>
       {/if}
-      {#if hasFileOpen && !isIpadHost()}
+      {#if hasFileOpen}
         <button
           class="status-toggle"
           class:active={editorDesignMirror}
-          onclick={() => (editorDesignMirror = !editorDesignMirror)}
+          onclick={toggleDesignMirror}
           title={t().app.editorDesignTitle}
           aria-pressed={editorDesignMirror}
         >
@@ -2399,6 +2542,20 @@
     letter-spacing: 0.04em;
     color: var(--ink-muted);
     margin-bottom: 8px;
+  }
+
+  .stats-subhead {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--ink-muted);
+    margin: 2px 0 5px;
+  }
+
+  .stats-subhead-proj {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--paper-border);
+    color: var(--accent);
   }
 
   .stats-grid {

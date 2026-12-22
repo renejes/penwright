@@ -7,6 +7,11 @@
  */
 
 import { parseBibFile } from '../shared/bibParser';
+import { buildProjectOverview, type ProjectOverview } from '../shared/projectOverview';
+import { countCitationUsage } from '../shared/citationUsage';
+import { inferStyleFromTypst } from '../shared/styleInference';
+import { getSectionStyleId } from '../shared/styleParser';
+import { sanitizeProjectStyle, type ProjectStyle } from '../shared/styleTypes';
 import { planLooseFile, type LooseFileKind } from '../shared/looseFile';
 import { refTypeFromLabel } from '../shared/refLabels';
 import {
@@ -970,6 +975,90 @@ export class IpadProject {
     }
     this.emit({ type: 'filetreeChanged' });
     return { ok: true };
+  }
+
+  /** Project-wide outline and total word count across `#include`d chapters. */
+  async getOverview(): Promise<ProjectOverview | null> {
+    const rootRel = await this.rootRel();
+    if (!rootRel) return null;
+    const files = new Map<string, string>();
+    for (const rel of await this.collectFiles('')) {
+      if (!rel.endsWith('.typ') || rel.startsWith('versions/')) continue;
+      if (rel === this.currentRel) {
+        files.set(rel, this.currentContent);
+        continue;
+      }
+      try {
+        files.set(rel, await this.fs.readText(rel));
+      } catch {
+        /* ignore unreadable */
+      }
+    }
+    return buildProjectOverview(
+      rootRel,
+      (rel) => files.get(rel) ?? null,
+      this.currentRel ? { openRel: this.currentRel, openContent: this.currentContent } : undefined,
+    );
+  }
+
+  /** Citation usage counts across all `.typ` files in the project. */
+  async getCitationUsage(): Promise<{ counts: Record<string, number> }> {
+    const files = new Map<string, string>();
+    for (const rel of await this.collectFiles('')) {
+      if (!rel.endsWith('.typ') || rel.startsWith('versions/') || rel === 'style.typ') continue;
+      if (rel === this.currentRel) {
+        files.set(rel, this.currentContent);
+        continue;
+      }
+      try {
+        files.set(rel, await this.fs.readText(rel));
+      } catch {
+        /* ignore */
+      }
+    }
+    return { counts: countCitationUsage(files) };
+  }
+
+  /** Read-only visual style for the iPad Styled Sheet view (never mutates style.typ). */
+  async getVisualStyle(): Promise<{ style: ProjectStyle | null; visualStyle: ProjectStyle | null; initialized: boolean }> {
+    const styleJsonText = await this.readOptional('.penwright/style.json');
+    if (styleJsonText) {
+      try {
+        const parsed = sanitizeProjectStyle(JSON.parse(styleJsonText));
+        return { style: parsed, visualStyle: parsed, initialized: true };
+      } catch {
+        /* fall through to inference */
+      }
+    }
+    const sources: string[] = [];
+    const styleTyp = await this.readOptional('style.typ');
+    if (styleTyp) sources.push(styleTyp);
+    const rootRel = await this.rootRel();
+    if (rootRel) {
+      const rootText = rootRel === this.currentRel ? this.currentContent : await this.readOptional(rootRel);
+      if (rootText) sources.push(rootText);
+    }
+    if (sources.length > 0) {
+      const inferred = inferStyleFromTypst(sources);
+      if (inferred.confident) {
+        const visual = sanitizeProjectStyle(inferred.style);
+        return { style: visual, visualStyle: visual, initialized: false };
+      }
+    }
+    return { style: null, visualStyle: null, initialized: false };
+  }
+
+  /** Read-only section style id for the active chapter (for Styled Sheet view). */
+  async getSectionContext(relPath: string): Promise<{ isChapter: boolean; styleId: string | null }> {
+    const norm = relPath.replace(/\\/g, '/').replace(/^\.\//, '');
+    if (!norm || !norm.endsWith('.typ') || norm === 'style.typ') {
+      return { isChapter: false, styleId: null };
+    }
+    const rootRel = await this.rootRel();
+    const isChapter = !!rootRel && rootRel !== norm;
+    const text = norm === this.currentRel ? this.currentContent : await this.readOptional(norm);
+    const styleId = text ? getSectionStyleId(text) : null;
+    return { isChapter, styleId };
   }
 
   private async list(dir: string): Promise<Array<{ name: string; rel: string; kind: 'dir' | 'file' }>> {

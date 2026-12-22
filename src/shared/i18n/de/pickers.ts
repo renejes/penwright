@@ -79,9 +79,26 @@ export const pickers: PickersMessages = {
   // ── Outline panel ──────────────────────────────────────
   outlineEmpty: 'Keine Überschriften',
   outlineLabel: 'Gliederung',
+  outlineScopeChapter: 'Kapitel',
+  outlineScopeProject: 'Dokument',
   outlineUntitled: '(ohne Titel)',
   outlineFindRefs: 'Verweise auf diese Überschrift finden',
   outlineFindRefsAria: (title: string) => `Verweise auf ${title} finden`,
+
+  // ── Sources / bibliography panel ───────────────────────
+  sourcesSearchPlaceholder: 'Autor, Titel, Jahr, Key…',
+  sourcesFilterAll: 'Alle',
+  sourcesFilterCited: 'Zitiert',
+  sourcesFilterUnused: 'Ungenutzt',
+  sourcesEmpty: 'Keine Quellen in .bib-Dateien.',
+  sourcesNoMatch: 'Keine passenden Quellen.',
+  sourcesCiteBtn: 'Zitieren',
+  sourcesCiteTitle: 'Zitat am Cursor einfügen',
+  sourcesPdfBtn: 'PDF',
+  sourcesPdfTitle: 'Verknüpfte PDF öffnen',
+  sourcesUsageCount: (n: number) => `${n}×`,
+  sourcesUsageTitle: (n: number) => `${n}× zitiert — klicken für Fundstellen im Projekt`,
+  sourcesUnusedBadge: '0×',
 
   // ── Preview panel ──────────────────────────────────────
   previewLabel: 'Vorschau',

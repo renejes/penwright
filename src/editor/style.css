@@ -720,29 +720,52 @@ body {
   color: rgba(128, 128, 128, 0.6);
 }
 
-/* ─── Image Dialog (click-to-edit overlay) ───── */
-.typst-image-dialog-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 9998;
-}
-
+/* ─── Image Dialog (click-to-edit floating popover) ───── */
 .typst-image-dialog {
-  position: absolute;
-  left: 0;
-  right: 0;
+  position: fixed;
   z-index: 9999;
   background: var(--bg-color);
-  border: 1px solid #dddddd;
-  border-radius: 0;
-  box-shadow: none;
+  border: 1px solid #d4d4d8;
+  border-radius: 8px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
   padding: 10px 12px;
-  margin-top: 4px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-width: 360px;
+  width: 340px;
+  max-width: calc(100vw - 24px);
   font-family: var(--pw-manuscript-font);
+  overflow: hidden auto;
+}
+
+.typst-image-dialog-slider {
+  flex: 1;
+  accent-color: var(--accent, #c2410c);
+  cursor: pointer;
+}
+
+.typst-image-caption-bar {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #52525b;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.typst-image-caption-prefix {
+  font-weight: 600;
+  color: #27272a;
+}
+
+.typst-image-caption-label {
+  font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+  font-size: 10.5px;
+  color: var(--accent, #c2410c);
+  background: #fff7ed;
+  padding: 1px 5px;
+  border-radius: 4px;
 }
 
 .typst-image-dialog-row {
@@ -2007,6 +2030,67 @@ body {
   height: 1px;
   background: var(--border-color);
   margin: 6px 0;
+}
+
+.table-settings-subhead {
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #71717a;
+  padding: 2px 2px 4px;
+}
+
+.table-settings-field-label {
+  font-size: 11px;
+  color: #52525b;
+  margin: 4px 2px 3px;
+}
+
+.table-settings-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.table-settings-pill {
+  flex: 1 1 auto;
+  padding: 3px 6px;
+  border: 1px solid #d4d4d8;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-color);
+  font-size: 11px;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.table-settings-pill:hover {
+  border-color: var(--accent, #c2410c);
+  color: var(--accent, #c2410c);
+}
+
+.table-settings-pill.active {
+  background: var(--accent, #c2410c);
+  border-color: var(--accent, #c2410c);
+  color: #ffffff;
+}
+
+.table-settings-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: var(--text-color);
+  cursor: pointer;
+}
+
+.table-settings-check input {
+  margin: 0;
+  accent-color: var(--accent, #c2410c);
+  cursor: pointer;
 }
 
 .table-settings-delete {

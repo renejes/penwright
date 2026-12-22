@@ -401,7 +401,6 @@ const SHEET_ALLOWED = new Set([
   '.settings-overlay',
   '.shortcut-overlay',
   '.welcome-overlay',
-  '.typst-image-dialog-backdrop',
   // Toolbar dropdowns — anchored to a button in the chrome, not to the text.
   '.insert-menu-backdrop',
   '.color-picker-backdrop',

@@ -70,7 +70,7 @@ The iPad app is for writing in a project that already lives in a folder you can 
 - Open a project folder, create a project from a template or a bundled preset, and close it
 - Edit `.typ` chapters, add folders and images, and manage chapters (`#include`) and comments
 - Save, read, edit, rename and delete chapter versions, and swap one in as the living chapter
-- Render a **live PDF preview** completely offline via an in-process Typst 0.15.1 compiler (bundled OFL fonts & `@preview` packages), with single/2-up view, zoom, click-in-PDF source jump, and **Export PDF** directly into the project folder
+- Render a **live PDF preview** completely offline via an in-process Typst 0.15.1 compiler (bundled OFL fonts & `@preview` packages), with single/2-up view, zoom, click-in-PDF source jump, optional **Styled Sheet** editor view, and **Export PDF** directly into the project folder
 - Find and replace in the open chapter **and across the whole project** (`Cmd+Shift+F`, leaving `style.typ` untouched), insert a cross-reference, and complete `@` citations from the project’s `.bib` files, including `zotero.bib`
 - Open PDFs that sit in the project, including `sources/`
 - Open a linked Zotero PDF from a Dropbox folder you pick once. The file stays in that folder; it is not copied into `sources/`. The match is the file name stored in `zotero.bib`
@@ -115,12 +115,14 @@ Penwright deliberately has **no built-in vendor-locked chat**. Instead it ships 
   math, figures, tables (including `#figure(table(...), caption: [...]) <label>` with editable
   caption & label), live `#outline()` TOC card, quiet inline citations (`@key` + `#cite` forms),
   cross-references, superscript footnotes, inline comments, term lists, magazine building blocks
-- **Styled / Plain view toggle** in the status bar: mirrors the project's `style.json` (or inferred
+- **Styled / Plain view toggle** in the status bar (Mac & iPad): mirrors the project's `style.json` (or inferred
   `style.typ`) fonts, heading scale, colors, paper sheet geometry, and real Typst PDF page-number
   markers (`p. 4` / `S. 4`) beside headings — or switches back to a full-bleed neutral canvas
 - Live PDF preview (pdf.js), single page or 2-up spread, that stays usable on 100+ pages
-- Comments, project-wide find/replace, citation backlinks, a draggable outline, source-PDF
-  preview on citation hover
+- Project-wide outline (`Chapter | Document`), multi-chapter total word count & project word goal,
+  collapsible **Sources** browser (filter Cited/Unused, backlinks, one-click cite & PDF open),
+  pre-export **Preflight** (missing refs, missing images, open comments), table column align/width/booktabs
+  and figure-image caption/label controls
 - Linked source libraries (**apROPos** or **Zotero**): a page on each citation (`@key[S. 12]`),
   PDFs opened directly via the `file` field in `references.bib` or `zotero.bib` without
   copying them into `sources/`, and connected MCP agents can search every paper in the project's

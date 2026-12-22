@@ -626,6 +626,13 @@ export function buildExportModel(doc: { content?: ExportNode[] }, typstContent: 
         });
       }
     } else if (
+      node.type === 'image'
+      && (node.attrs?.caption || node.attrs?.label)
+    ) {
+      figureN++;
+      const imgLabel = typeof node.attrs?.label === 'string' ? node.attrs.label.trim() : '';
+      if (imgLabel) labelMap.set(imgLabel, { kind: 'figure', n: figureN });
+    } else if (
       node.type === 'table'
       && (node.attrs?.figureWrapped || node.attrs?.figureCaption || node.attrs?.figureLabel)
     ) {

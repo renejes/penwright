@@ -288,11 +288,12 @@ In the **Look designer** (double-click `style.typ`) -> **“Import from preset�
 
 The sidebar has **three clear tabs**:
 
-### 1. Document (Outline · Chapters · Files)
-Combines document structure and files in three collapsible sections:
+### 1. Document (Outline · Chapters · Sources · Files)
+Combines document structure, bibliography, and files in collapsible sections:
 
-- **Outline:** live heading hierarchy (H1 -> H2 -> H3), click to navigate, **drag to reorder** an entire section, and hover **↪** to find backlinks across the project.
+- **Outline:** live heading hierarchy (H1 -> H2 -> H3) with a **Chapter | Document** switcher for multi-chapter projects; click to navigate across chapters, **drag to reorder** an entire section within a chapter, and hover **↪** to find backlinks across the project.
 - **Chapters (`#include`):** shown automatically for multi-chapter projects — arrows to reorder, `×` to remove, `+ Add Chapter`. Chapter looks live in the status bar (`Chapter Look ▾` + `✎`).
+- **Sources (`.bib`):** shown automatically when bibliography entries exist — live search, filter (**All | Cited | Unused**), citation counter (click opens project backlinks), **Cite** (inserts `@citekey` at cursor), and **PDF** (opens the linked apROPos / Zotero / `sources/` PDF directly).
 - **Files & Assets:** recursive file tree, **New Folder**, **Add Asset** (copies into `assets/`), empty folders (`assets/`, `sources/`) stay visible, images draggable into the editor, right-click → "Open in New Tab".
 
 ### 2. Comments
@@ -505,6 +506,7 @@ For multi-chapter projects, **File -> Export PDF** or **Export DOCX** opens a di
 - **Tick which chapters** to include — every chapter shows its first H1 as the title
 - Toggle the **Bibliography** in/out
 - Use **All / None** shortcuts for the chapter list
+- Review an automatic **Pre-export Preflight check** for both PDF and DOCX that flags missing `@` citations/cross-references, missing image files, and unresolved comments — each item jumps straight to the spot on click
 
 The title page, abstract and anything else outside `#include` is always part of the export. **PDF always opens this dialog**, even for a single-file document, because the print options live here. Only a single-file DOCX export goes straight to the save dialog.
 

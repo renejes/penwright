@@ -16,6 +16,8 @@ import { presetBundle, projectGallery, rootedFs, safeProjectName, templateFiles 
 import { sanitizeBackupConfig, DEFAULT_BACKUP_CONFIG, type BackupConfig } from './recovery';
 import { collectPdfRels, isSafePdfRel, linkedPdfPath, linkedPdfRel } from './zoteroPdfs';
 import { locateIpadCitationPdf } from '../shared/zoteroPdfMatch';
+import { buildBundledFontFaces, type BundledFontEntry } from '../shared/editorStyle';
+import { invoke as tauriInvoke } from '@tauri-apps/api/core';
 import { MAC_ONLY_HINT } from './writingSurface';
 
 const LOCALE_KEY = 'penwright-ipad-locale';
@@ -47,6 +49,7 @@ export class IpadHost {
   private readonly compiler: IpadLiveCompiler;
   private readonly listeners = new Set<Listener>();
   private readonly imageUrls = new Map<string, string>();
+  private bundledFontsCssCache: string | null = null;
 
   constructor() {
     this.compiler = new IpadLiveCompiler((msg) => this.emit(msg));
@@ -147,6 +150,14 @@ export class IpadHost {
         return { ok: true };
       case 'project:listLabels':
         return this.project?.listLabels() ?? { labels: [], truncated: false };
+      case 'project:getOverview':
+        return this.project?.getOverview() ?? null;
+      case 'project:getCitationUsage':
+        return this.project?.getCitationUsage() ?? { counts: {} };
+      case 'style:get':
+        return this.project?.getVisualStyle() ?? { style: null, visualStyle: null, initialized: false };
+      case 'section:context':
+        return this.project?.getSectionContext(String(args[0] ?? '')) ?? { isChapter: false, styleId: null };
       case 'project:openSample':
       case 'project:lookFile':
         return null;
@@ -353,6 +364,8 @@ export class IpadHost {
         return 'ios';
       case 'app:checkTypst':
         return true;
+      case 'app:getIpadFontsCss':
+        return this.loadBundledFontsCss();
       case 'app:openExternal': {
         const url = typeof args[0] === 'string' ? args[0] : '';
         if (url.startsWith('https://')) window.open(url, '_blank');
@@ -434,6 +447,37 @@ export class IpadHost {
 
   private notice(message: string): void {
     this.emit({ type: 'hostNotice', message });
+  }
+
+  /** Lazily loads bundled OFL font files from the iPad app bundle as `@font-face` CSS. */
+  private async loadBundledFontsCss(): Promise<string> {
+    if (this.bundledFontsCssCache !== null) return this.bundledFontsCssCache;
+    try {
+      const manifestB64 = await tauriInvoke<string>('typst_read_bundled_font', { rel: 'manifest.json' });
+      const manifest = JSON.parse(atob(manifestB64)) as { fonts?: BundledFontEntry[] };
+      const fonts = Array.isArray(manifest?.fonts) ? manifest.fonts : [];
+      const dataUrls = new Map<string, string>();
+      for (const f of fonts) {
+        if (!f.slug || !Array.isArray(f.files)) continue;
+        for (const file of f.files) {
+          if (!/\.(ttf|otf|woff2?)$/i.test(file)) continue;
+          try {
+            const b64 = await tauriInvoke<string>('typst_read_bundled_font', { rel: `${f.slug}/${file}` });
+            const ext = file.split('.').pop()?.toLowerCase();
+            const mime = ext === 'otf' ? 'font/otf' : ext === 'woff2' ? 'font/woff2' : ext === 'woff' ? 'font/woff' : 'font/ttf';
+            dataUrls.set(`${f.slug}/${file}`, `data:${mime};base64,${b64}`);
+          } catch { /* skip missing file */ }
+        }
+      }
+      this.bundledFontsCssCache = buildBundledFontFaces(
+        fonts,
+        (slug, file) => dataUrls.get(`${slug}/${file}`) ?? null,
+      );
+      return this.bundledFontsCssCache;
+    } catch {
+      this.bundledFontsCssCache = '';
+      return '';
+    }
   }
 
   private backupConfig(): BackupConfig {

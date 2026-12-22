@@ -83,9 +83,26 @@ export const pickers = {
   // ── Outline panel ──────────────────────────────────────
   outlineEmpty: 'No headings',
   outlineLabel: 'Outline',
+  outlineScopeChapter: 'Chapter',
+  outlineScopeProject: 'Document',
   outlineUntitled: '(untitled)',
   outlineFindRefs: 'Find references to this heading',
   outlineFindRefsAria: (title: string) => `Find references to ${title}`,
+
+  // ── Sources / bibliography panel ───────────────────────
+  sourcesSearchPlaceholder: 'Author, title, year, key…',
+  sourcesFilterAll: 'All',
+  sourcesFilterCited: 'Cited',
+  sourcesFilterUnused: 'Unused',
+  sourcesEmpty: 'No entries in .bib files.',
+  sourcesNoMatch: 'No matching sources.',
+  sourcesCiteBtn: 'Cite',
+  sourcesCiteTitle: 'Insert citation at cursor',
+  sourcesPdfBtn: 'PDF',
+  sourcesPdfTitle: 'Open linked PDF',
+  sourcesUsageCount: (n: number) => `${n}×`,
+  sourcesUsageTitle: (n: number) => `Cited ${n}× — click to find occurrences in project`,
+  sourcesUnusedBadge: '0×',
 
   // ── Preview panel ──────────────────────────────────────
   previewLabel: 'Preview',

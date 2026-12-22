@@ -29,6 +29,8 @@ import { buildPrintGeometryOverlay, injectAfterPrologue } from './printOverlay';
 import { sanitizeProjectStyle, DEFAULT_PROJECT_STYLE } from '../shared/styleTypes';
 import { appState } from './appState';
 import { listComments } from './commentManager';
+import { listProjectLabels } from './projectLabels';
+import { runExportPreflight, type PreflightResult } from '../shared/exportPreflight';
 import { findBibFiles } from '../shared/bibDiscovery';
 import { planPrintExport, TEMP_EXPORT_BASENAME, TEMP_STYLE_PRINT_BASENAME } from '../shared/printExportPlan';
 import { isDesignAdopted } from '../shared/styleWrite';
@@ -297,6 +299,85 @@ export function preflightPrintImages(config: ExportConfig): string[] {
     }
   }
   return warnings;
+}
+
+/**
+ * Full pre-export preflight check (PDF & DOCX): missing `@key` / `#cite(<key>)`
+ * references, missing relative image files, and unresolved comments in the
+ * selected chapters.
+ */
+export function preflightExport(config: ExportConfig): PreflightResult {
+  const empty: PreflightResult = {
+    issues: [],
+    summary: { missingRefs: 0, missingImages: 0, openComments: 0 },
+  };
+  if (!appState.currentFilePath) return empty;
+  const projectDir = appState.projectDir || path.dirname(appState.currentFilePath);
+  const rootFile = findRootFile(appState.currentFilePath);
+  const rootDir = path.dirname(rootFile);
+
+  const scopeAbs = new Set<string>([rootFile]);
+  let rootContent = '';
+  try {
+    rootContent = path.resolve(rootFile) === path.resolve(appState.currentFilePath)
+      ? appState.currentContent
+      : fs.readFileSync(rootFile, 'utf-8');
+  } catch {
+    return empty;
+  }
+
+  for (const m of rootContent.matchAll(INCLUDE_RE)) {
+    const inc = m[1];
+    if (config.selectedIncludes === null || config.selectedIncludes.includes(inc)) {
+      scopeAbs.add(path.resolve(rootDir, inc));
+    }
+  }
+
+  const files = new Map<string, string>();
+  for (const abs of scopeAbs) {
+    const rel = path.relative(projectDir, abs).split(path.sep).join('/');
+    if (path.resolve(abs) === path.resolve(appState.currentFilePath)) {
+      files.set(rel, appState.currentContent);
+    } else {
+      try {
+        files.set(rel, fs.readFileSync(abs, 'utf-8'));
+      } catch {
+        /* ignore unreadable include */
+      }
+    }
+  }
+
+  const bibKeys = new Set<string>();
+  for (const bibAbs of findBibFiles(projectDir, rootFile)) {
+    try {
+      const bibText = fs.readFileSync(bibAbs, 'utf-8');
+      for (const entry of parseBibFile(bibText)) {
+        if (entry.citekey) bibKeys.add(entry.citekey);
+      }
+    } catch { /* ignore */ }
+  }
+
+  const definedLabels = new Set<string>();
+  try {
+    const labelScan = listProjectLabels(projectDir);
+    for (const l of labelScan.labels) definedLabels.add(l.label);
+  } catch { /* ignore */ }
+
+  const comments = listComments(projectDir).map((c) => ({
+    file: c.file,
+    anchor: c.anchor,
+    body: c.body,
+    resolved: c.resolved,
+  }));
+
+  return runExportPreflight({
+    files,
+    bibKeys,
+    definedLabels,
+    fileExists: (relPath) => fs.existsSync(path.join(projectDir, relPath)),
+    comments,
+    includeBibliography: config.includeBibliography,
+  });
 }
 
 /**

@@ -195,3 +195,103 @@ export function reconcileTableParams(params: string, numCols: number): string {
 
   return applyEdits(params, edits);
 }
+
+/** Classic academic three-rule ("booktabs") stroke function for Typst tables. */
+export const BOOKTABS_STROKE =
+  '(x, y) => (top: if y == 0 { 1pt } else { 0pt }, bottom: if y == 0 { 0.5pt } else { 0pt })';
+
+function expandTuple(raw: string | undefined, numCols: number, fallback: string): string[] {
+  if (!raw) return Array(numCols).fill(fallback);
+  if (/^\d+$/.test(raw)) return Array(numCols).fill(fallback);
+  const items = tupleItems(raw);
+  if (items && items.length > 0) {
+    const out: string[] = [];
+    for (let i = 0; i < numCols; i++) out.push(items[i % items.length]);
+    return out;
+  }
+  return Array(numCols).fill(raw);
+}
+
+function upsertNamedParam(params: string, numCols: number, name: string, value: string | null): string {
+  const base = params.trim() || `columns: ${numCols}`;
+  const parsed = parseMacroCall(`#t(${base})`);
+  if (!parsed) return base;
+  const existing = parsed.args.find((a) => a.name === name);
+
+  if (value === null) {
+    if (!existing) return base;
+    const kept = parsed.args
+      .filter((a) => a.name !== name)
+      .map((a) => (a.name ? `${a.name}: ${a.raw.trim()}` : a.raw.trim()));
+    return kept.join(', ');
+  }
+
+  if (existing) {
+    const start = existing.start - WRAP;
+    const end = existing.end - WRAP;
+    return base.slice(0, start) + value + base.slice(end);
+  }
+  return `${base}, ${name}: ${value}`;
+}
+
+export interface TableColumnMeta {
+  widths: string[];
+  aligns: string[];
+  booktabs: boolean;
+}
+
+/** Read current per-column widths, alignments, and booktabs stroke state. */
+export function getTableColumnMeta(params: string, numCols: number): TableColumnMeta {
+  const cols = Math.max(1, numCols);
+  const read = params.trim() ? readParams(params) : null;
+  const colArg = read?.args.find((a) => a.name === 'columns');
+  const alignArg = read?.args.find((a) => a.name === 'align');
+  const strokeArg = read?.args.find((a) => a.name === 'stroke');
+
+  const widths = expandTuple(colArg?.raw, cols, 'auto');
+  const aligns = expandTuple(alignArg?.raw, cols, 'left').map((a) => {
+    if (/\bright\b/.test(a)) return 'right';
+    if (/\bcenter\b/.test(a)) return 'center';
+    return 'left';
+  });
+  const booktabs = !!strokeArg && /y\s*==\s*0/.test(strokeArg.raw) && /top\s*:/.test(strokeArg.raw);
+  return { widths, aligns, booktabs };
+}
+
+/** Set horizontal alignment (`left` | `center` | `right`) for one column. */
+export function setTableColumnAlign(
+  params: string,
+  colIndex: number,
+  numCols: number,
+  align: 'left' | 'center' | 'right',
+): string {
+  const cols = Math.max(1, numCols);
+  if (colIndex < 0 || colIndex >= cols) return params;
+  const meta = getTableColumnMeta(params, cols);
+  const next = [...meta.aligns];
+  next[colIndex] = align;
+  const allSame = next.every((v) => v === next[0]);
+  return upsertNamedParam(params, cols, 'align', allSame ? next[0] : tupleText(next));
+}
+
+/** Set Typst track width (e.g. `auto`, `1fr`, `2fr`, `30%`) for one column. */
+export function setTableColumnWidth(
+  params: string,
+  colIndex: number,
+  numCols: number,
+  width: string,
+): string {
+  const cols = Math.max(1, numCols);
+  const clean = width.trim();
+  if (colIndex < 0 || colIndex >= cols || !clean) return params;
+  const meta = getTableColumnMeta(params, cols);
+  const next = [...meta.widths];
+  next[colIndex] = clean;
+  const allAuto = next.every((v) => v === 'auto');
+  return upsertNamedParam(params, cols, 'columns', allAuto ? String(cols) : tupleText(next));
+}
+
+/** Toggle academic booktabs horizontal-only rules on the table. */
+export function setTableBooktabs(params: string, numCols: number, enabled: boolean): string {
+  return upsertNamedParam(params, Math.max(1, numCols), 'stroke', enabled ? BOOKTABS_STROKE : null);
+}

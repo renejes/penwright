@@ -1,14 +1,42 @@
 <script lang="ts">
   import type { Editor } from '@tiptap/core';
+  import type { ProjectOverview } from '@shared/projectOverview';
   import { t } from '@shared/i18n/store.svelte';
 
   let {
     editor,
     editorVersion = 0,
+    overview = null,
+    currentFile = '',
+    onOpenChapterHeading,
   }: {
     editor: Editor | null;
     editorVersion: number;
+    overview?: ProjectOverview | null;
+    currentFile?: string;
+    onOpenChapterHeading?: (relPath: string, title: string) => void;
   } = $props();
+
+  let scope = $state<'chapter' | 'project'>('chapter');
+  let showProjectScope = $derived(!!overview?.multiChapter);
+
+  function isCurrentChapter(relPath: string): boolean {
+    if (!currentFile) return false;
+    const normCurrent = currentFile.replace(/\\/g, '/');
+    const normRel = relPath.replace(/\\/g, '/');
+    return normCurrent === normRel || normCurrent.endsWith('/' + normRel);
+  }
+
+  function jumpToProjectHeading(relPath: string, title: string) {
+    if (isCurrentChapter(relPath)) {
+      const hit = headings.find((h) => h.title === title);
+      if (hit) {
+        scrollTo(hit);
+        return;
+      }
+    }
+    onOpenChapterHeading?.(relPath, title);
+  }
 
   interface HeadingEntry {
     level: number;
@@ -169,10 +197,71 @@
 </script>
 
 <div class="outline">
-  {#if headings.length === 0}
+  {#if showProjectScope}
+    <div class="outline-header">
+      <div class="outline-scope" role="tablist">
+        <button
+          type="button"
+          class="scope-pill"
+          class:active={scope === 'chapter'}
+          role="tab"
+          aria-selected={scope === 'chapter'}
+          onclick={() => { scope = 'chapter'; }}
+        >
+          {t().pickers.outlineScopeChapter}
+        </button>
+        <button
+          type="button"
+          class="scope-pill"
+          class:active={scope === 'project'}
+          role="tab"
+          aria-selected={scope === 'project'}
+          onclick={() => { scope = 'project'; }}
+        >
+          {t().pickers.outlineScopeProject}
+        </button>
+      </div>
+    </div>
+  {/if}
+
+  {#if showProjectScope && scope === 'project' && overview}
+    {#if overview.chapters.length === 0}
+      <div class="outline-empty">{t().pickers.outlineEmpty}</div>
+    {:else}
+      <div class="project-outline">
+        {#each overview.chapters as chapter}
+          <div class="po-chapter" class:current={isCurrentChapter(chapter.relPath)}>
+            <button
+              type="button"
+              class="po-chapter-head"
+              onclick={() => jumpToProjectHeading(chapter.relPath, chapter.headings[0]?.title ?? '')}
+              title={chapter.relPath}
+            >
+              <span class="po-chapter-name">{chapter.title}</span>
+              <span class="po-chapter-words">{chapter.words.toLocaleString()}</span>
+            </button>
+            {#if chapter.headings.length > 0}
+              <ul class="outline-list">
+                {#each chapter.headings as h}
+                  <li class="outline-row">
+                    <button
+                      type="button"
+                      class="outline-item level-{h.level}"
+                      onclick={() => jumpToProjectHeading(chapter.relPath, h.title)}
+                    >
+                      {h.title}
+                    </button>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+          </div>
+        {/each}
+      </div>
+    {/if}
+  {:else if headings.length === 0}
     <div class="outline-empty">{t().pickers.outlineEmpty}</div>
   {:else}
-    <div class="outline-label">{t().pickers.outlineLabel}</div>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <ul
       class="outline-list"
@@ -224,18 +313,86 @@
 
 <style>
   .outline {
-    padding: 8px 0;
+    padding: 4px 0 8px;
     overflow-y: auto;
     height: 100%;
   }
 
-  .outline-label {
-    padding: 4px 16px 8px;
+  .outline-header {
+    display: flex;
+    align-items: center;
+    padding: 4px 10px 6px;
+  }
+
+  .outline-scope {
+    display: inline-flex;
+    background: #ececef;
+    border-radius: 6px;
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .scope-pill {
+    border: none;
+    background: transparent;
+    color: var(--ink-muted, #52525b);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+
+  .scope-pill.active {
+    background: #ffffff;
+    color: var(--ink, #18181b);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  }
+
+  .project-outline {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .po-chapter-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    padding: 4px 12px;
+    border: none;
+    background: transparent;
+    color: var(--ink-muted, #52525b);
+    font: inherit;
     font-size: 11px;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-    color: #bbb;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .po-chapter.current .po-chapter-head {
+    color: var(--accent, #c2410c);
+  }
+
+  .po-chapter-head:hover {
+    background: rgba(0, 0, 0, 0.03);
+  }
+
+  .po-chapter-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+
+  .po-chapter-words {
+    flex-shrink: 0;
+    font-weight: 400;
+    color: var(--ink-subtle, #71717a);
+    font-variant-numeric: tabular-nums;
   }
 
   .outline-empty {
