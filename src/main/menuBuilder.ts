@@ -173,11 +173,6 @@ export function buildMenu(state: AppState): void {
           accelerator: 'CmdOrCtrl+Shift+P',
           click: () => send('togglePanel', { panel: 'preview' }),
         },
-        {
-          label: m.toggleChat,
-          accelerator: 'CmdOrCtrl+J',
-          click: () => send('togglePanel', { panel: 'chat' }),
-        },
         { type: 'separator' },
         {
           label: m.editorZoom,

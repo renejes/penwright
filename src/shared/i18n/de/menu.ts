@@ -36,7 +36,6 @@ export const menu: MenuMessages = {
   view: 'Ansicht',
   toggleSidebar: 'Seitenleiste umschalten',
   togglePreview: 'Vorschau umschalten',
-  toggleChat: 'Chat umschalten',
   editorZoom: 'Editor-Zoom',
   previewZoom: 'Vorschau-Zoom',
   zoomIn: 'Vergrößern',

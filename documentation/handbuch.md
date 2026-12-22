@@ -22,7 +22,7 @@ Penwright ist eine von drei Apps, die **ineinandergreifen und jeweils auch allei
 
 Jede App geht allein. Zusammen: recherchieren → in Easy Writing schreiben → den Ordner hier oeffnen und setzen. Penwright **schreibt das Manuskript nicht um** (`[@key]` bleibt `[@key]`). Wortlaut gehoert zurueck nach Easy Writing.
 
-**KI in der App.** Mit einem [Cursor](https://cursor.com)-Konto chattest du **in Penwright** (Ansicht → Chat). Der Agent bearbeitet das offene Projekt ueber dieselben MCP-Tools wie Cursor IDE und Claude Desktop. Penwright bleibt kostenlos; die Nutzung geht auf dein Cursor-Abo. Ohne Cursor-Konto funktionieren Editor, Vorschau und Export weiter.
+**KI über MCP.** Penwright enthält einen eigenständigen **MCP-Server mit 65 Werkzeugen** für **Antigravity**, **Claude Desktop**, **Claude Code**, **Cursor IDE** oder **Codex**. So arbeitest du direkt mit dem KI-Host deiner Wahl am offenen Projekt — ohne Anbieterbindung und ohne zweiten Chat in der App.
 
 ---
 
@@ -70,7 +70,7 @@ Um ein Projekt zu schliessen ohne die App zu beenden: **File -> Close Project** 
 | [Project][Preview]  Kapitel-Look ▾  1.247 Wörter · …  DE |
 +--------------------------------------------------------------+
 ```
-Die **Navigations-Tabs** (Files / Outline / Chapters / Project / Comments) sitzen in der Top-Bar; Klick zeigt das Panel, Klick auf den aktiven Tab klappt die Seitenleiste ein. Der **＋-Button** links in der Toolbar öffnet das Einfügen-Menü (siehe [Inhalte einfügen](#inhalte-einfügen--button--und-)). Die **Mitte der Statusleiste** ist die kontextuelle **Look**-Steuerung (Kapitel-Look / Global-Look / Look — siehe [das Look-Modell](#design--das-look-modell)). Es gibt keinen separaten „Design"-Tab — Gestalten lebt in `style.typ` und der Statusleiste. Der **Chat** sitzt unter dem Editor (so breit wie die Seite); die PDF-Vorschau bleibt vollhoehe. Siehe [Chat in der App](#chat-in-der-app).
+Die **Navigations-Tabs** (Files / Outline / Chapters / Project / Comments) sitzen in der Top-Bar; Klick zeigt das Panel, Klick auf den aktiven Tab klappt die Seitenleiste ein. Der **＋-Button** links in der Toolbar öffnet das Einfügen-Menü (siehe [Inhalte einfügen](#inhalte-einfügen--button--und-)). Die **Mitte der Statusleiste** ist die kontextuelle **Look**-Steuerung (Kapitel-Look / Global-Look / Look — siehe [das Look-Modell](#design--das-look-modell)). Es gibt keinen separaten „Design"-Tab — Gestalten lebt in `style.typ` und der Statusleiste.
 
 **Oberflächensprache (Englisch / Deutsch):** Penwright übernimmt beim ersten Start die OS-Sprache. Wechseln kannst du jederzeit über den kleinen **DE/EN-Schalter** rechts in der Statusleiste oder unter **Dokument → Dokument-Einstellungen… → Oberfläche**. (Das ist die *App*-Sprache — getrennt von der Textsprache eines Dokuments, die `#set text(lang: …)` setzt.)
 
@@ -80,7 +80,6 @@ Die **Navigations-Tabs** (Files / Outline / Chapters / Project / Comments) sitze
 |-------|----------|-------------------|
 | Sidebar (links) | `Cmd+Alt+B` | **Project** |
 | Preview (rechts) | `Cmd+Shift+P` | **Preview** |
-| Chat (unter dem Editor) | `Cmd+J` | — (oder **Ansicht → Chat umschalten**) |
 
 Alle Panels sind per Drag resizeable.
 
@@ -111,7 +110,7 @@ Alle projekt- und dokument-bezogenen Aktionen liegen in der **nativen Menueleist
 
 - **File** — New Project (`Cmd+N`), Open Project (`Cmd+O`), Close Project (`Cmd+Shift+W`), **Save Project as Preset…**, Save (`Cmd+S`), Save As (`Cmd+Shift+S`), Export PDF / DOCX, **Export to Web (HTML)**, Import Markdown, Link Zotero Library, Open Sources Folder, Add Citation Manually
 - **Edit** — Undo / Redo / Cut / Copy / Paste / Select All, Find & Replace (`Cmd+F`), **Find in Project…** (`Cmd+Shift+F`), **Add Comment** (`Cmd+Alt+M`), **Insert Reference…** (`Cmd+Alt+L`), Undo AI Edit
-- **View** — Toggle Sidebar (`Cmd+Alt+B`), Toggle Preview (`Cmd+Shift+P`), **Chat umschalten** (`Cmd+J`), plus Standard-Window-/Zoom-Rollen
+- **View** — Toggle Sidebar (`Cmd+Alt+B`), Toggle Preview (`Cmd+Shift+P`), plus Standard-Window-/Zoom-Rollen
 - **Document** — Document Settings (**Oberflächensprache** + Dokumentsprache + Zitierstil; der Look des Dokuments lebt in `style.typ`), Merge Document, Split into Chapters, Open as Typst Source, Ensure Bibliography
 - **Help** — Show Introduction, User Guide, Keyboard Shortcuts (`Cmd+/`), Report Issue, **MCP Connection…**, **Connect to Claude Desktop…**, **Open Crash Reports** (oeffnet `<userData>/crash-reports/` im Finder); About auf Windows / Linux
 
@@ -317,7 +316,7 @@ Dieser Tab bündelt **Kapitelversionen**, **Auto-Backups** und **KI-Rückgängig
 - Erledigte Kommentare sind ausgeblendet — Checkbox „Erledigte zeigen" macht sie wieder sichtbar
 - Vollstaendiger Workflow: siehe Abschnitt **[Kommentare & Notizen](#kommentare--notizen)** weiter unten
 
-> **Hinweis:** Es gibt keinen „Design"-Sidebar-Tab mehr. Gestalten lebt jetzt **dort, wo es wirkt** — `style.typ` öffnen für den Look des ganzen Dokuments, die Statusleisten-Steuerung für den Look eines Kapitels, **Ansicht → Chat** (oder Rechtsklick → „In Chat einfügen") für eine einzelne Stelle. Siehe [das Look-Modell](#design--das-look-modell).
+> **Hinweis:** Es gibt keinen „Design"-Sidebar-Tab mehr. Gestalten lebt jetzt **dort, wo es wirkt** — `style.typ` öffnen für den Look des ganzen Dokuments, die Statusleisten-Steuerung für den Look eines Kapitels, oder Rechtsklick → **„Für KI markieren (MCP)“** für eine einzelne Textstelle im Zusammenspiel mit deinem MCP-Agenten. Siehe [das Look-Modell](#design--das-look-modell).
 
 ---
 
@@ -796,57 +795,11 @@ Der Dialog zeigt:
 
 ---
 
-## Chat in der App
+## MCP Server — KI-Integration mit Antigravity, Claude, Cursor & Co.
 
-Der Chat lebt **in Penwright**, unter dem Editor. Du schreibst; der Agent bearbeitet das offene Projekt. Dafuer brauchst du weder Cursor IDE noch Claude Desktop — die bleiben optional (siehe [MCP Server](#mcp-server--ki-integration-mit-claude-desktop--co)).
+Penwright enthaelt einen eingebauten, anbieteroffenen MCP-Server (Model Context Protocol) fuer **Antigravity**, **Claude Desktop**, **Claude Code**, **Cursor IDE** oder **Codex**. Markierst du im Editor eine Textstelle und waehlst per Rechtsklick **Für KI markieren (MCP)**, liest der verbundene Agent diese Stelle samt aktuellem Design-Kontext ueber `penwright_get_selection`.
 
-Penwright verkauft keine Tokens. Der Chat nutzt **dein Cursor-Konto**. Ohne Anmeldung bleibt der Rest der App unveraendert.
-
-### Anmelden
-
-1. **Dokument → Dokument-Einstellungen…** (oder **Penwright → Einstellungen** / `Cmd+,`) und den Abschnitt **Cursor** — oder den Anmelden-Button im leeren Chat.
-2. Im Browser anmelden. Penwright speichert einen Key (rund 90 Tage). Die Anmeldung in der Cursor-IDE ist eine andere; diese hier brauchst du einmal.
-3. Modell, Fast und Thinking-Aufwand stellst du im Chat-Dropdown neben Agent / Plan ein. Die Wahl bleibt auf diesem Rechner.
-
-Die Nutzung geht auf dein Cursor-Abo. Penwright bleibt kostenlos.
-
-### Chat oeffnen
-
-- **Ansicht → Chat umschalten** (`Cmd+J`)
-- Ein Projekt muss offen sein — der Agent arbeitet in diesem Ordner und legt selbst keine Ordner an.
-
-Das Panel ist nur so breit wie der Editor. Die PDF-Vorschau bleibt vollhoehe.
-
-### Eine Nachricht schreiben
-
-- Das Eingabefeld sitzt in einer gemeinsamen, abgerundeten Composer-Karte und **wächst beim Tippen automatisch mit** (ab etwa der Hälfte der Chat-Höhe scrollt es intern weiter).
-- **Enter** sendet, **Shift+Enter** fügt eine neue Zeile ein.
-- **+** links in der Eingabekarte hängt Dateien an (Bilder, PDFs, `.typ`, …). Mit **@** öffnet sich direkt über der Karte ein Auswahlmenü für Kapitel oder Dateien im Projekt.
-- Das **Modus-/Modell-Dropdown** (`Agent · Modell ▾`) wählt Modus (**Agent** arbeitet direkt am Projekt, **Plan** denkt zuerst), Modell, Tempo und Thinking-Aufwand.
-- Rechts in der Eingabekarte sitzen das **Kontext-Zusammenfassen**-Symbol und der runde **Senden- (`↑`) bzw. Stopp-Button (`■`)**. Während einer laufenden Antwort kannst du bereits eine Rückmeldung eintippen und per **Nachreichen** einreihen.
-- Rechtsklick auf eine Markierung im Editor → **In Chat einfügen**, um genau diese Textstelle an deine Nachricht anzuheften.
-
-Der Editor aktualisiert sich, wenn Dateien auf der Platte aendern — derselbe Watcher wie bei Cursor IDE oder Claude. Design-Aenderungen gehen weiter durch Kompilieren-dann-Behalten; ein kaputter Look wird zurueckgerollt. KI-Edits landen auf demselben Undo-Stapel wie jeder andere Agent (**Verlauf & Wiederherstellen → KI-Aenderungen**).
-
-### Mehrere Chats in einem Projekt
-
-Jedes Projekt kann viele Gespraeche haben:
-
-- **+** in der Chat-Leiste startet einen neuen leeren Chat (und einen neuen Tab).
-- Die **Uhr** oeffnet den Verlauf aller Chats dieses Projekts. × loescht einen.
-- Die **Tabs** unten wechseln zwischen den offenen Chats (hoechstens sieben). Ein Tab schliessen blendet ihn nur aus; das Gespraech bleibt in der History.
-
-Der Titel ist die erste Nachricht, die du geschickt hast. Die Chats liegen in `<projekt>/.penwright/cursor-agent/` — sie wandern mit dem Ordner, nicht mit dem Geraet. Projekt kopieren, Chats kopieren.
-
-Stopp eine laufende Antwort, bevor du den Chat wechselst oder einen neuen startest.
-
----
-
-## MCP Server — KI-Integration mit Claude Desktop & Co.
-
-Penwright enthaelt einen eingebauten MCP-Server (Model Context Protocol). Der **Chat in der App** nutzt ihn automatisch. Denselben Server koennen **Cursor IDE**, **Claude Desktop**, **Claude Code** oder **Codex Desktop** nutzen, wenn du diese Apps bevorzugst.
-
-> **Hinweis:** Der MCP-Server ist **fuer alle freigeschaltet** — alle 65 Tools, ohne Key, ohne Zeitlimit. Siehe [Lizenz](#lizenz). Der Chat in der App braucht zusaetzlich ein Cursor-Konto (das ist Cursors Abrechnung, keine Penwright-Sperre).
+> **Hinweis:** Der MCP-Server ist **fuer alle freigeschaltet** — alle 65 Tools, ohne Key, ohne Zeitlimit. Siehe [Lizenz](#lizenz).
 
 ### Einrichtung: Cursor (Standard)
 
@@ -1106,7 +1059,6 @@ Der MCP-Server bietet zusaetzlich fuenf **Prompts** (`typst-reference`, `penwrig
 | Cross-Reference einfuegen | `Cmd+Alt+L` |
 | Sidebar ein/aus | `Cmd+Alt+B` |
 | Preview ein/aus | `Cmd+Shift+P` |
-| Chat ein/aus | `Cmd+J` |
 | Rueckgaengig | `Cmd+Z` |
 | Wiederholen | `Cmd+Shift+Z` |
 | Fett | `Cmd+B` |

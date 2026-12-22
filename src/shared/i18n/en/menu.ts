@@ -39,7 +39,6 @@ export const menu = {
   view: 'View',
   toggleSidebar: 'Toggle Sidebar',
   togglePreview: 'Toggle Preview',
-  toggleChat: 'Toggle Chat',
   editorZoom: 'Editor Zoom',
   previewZoom: 'Preview Zoom',
   zoomIn: 'Zoom In',

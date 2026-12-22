@@ -28,12 +28,12 @@ export const onboarding: OnboardingMessages = {
       bullets: [
         '<strong>Direkte Formatierung</strong> — die Buttons oben in der Leiste, wie in Word.',
         '<strong>Der Look</strong> — öffne <code>style.typ</code> für den visuellen Designer (ganzes Dokument), oder wähle unten in der Statusleiste einen Kapitel-Look.',
-        '<strong>Chat</strong> — beschreib, was du brauchst, oder markiere Text, Rechtsklick <strong>In Chat einfügen</strong>, und sag, was an dieser Stelle passieren soll.',
+        '<strong>KI über MCP</strong> — markiere eine Textstelle, Rechtsklick <strong>Für KI markieren (MCP)</strong>, und sag deinem KI-Agenten (Antigravity, Claude, Cursor), was an dieser Stelle passieren soll.',
       ],
     },
     claude: {
-      title: 'Optional: Cursor oder Claude',
-      body: 'Der Chat in der App (Ansicht → Chat) nutzt dein Cursor-Konto. Einen externen MCP-Host verbindest du weiterhin unter <strong>Hilfe → MCP-Verbindung</strong>, wenn du Cursor IDE oder Claude Desktop bevorzugst.',
+      title: 'Optional: KI-Agent per MCP verbinden',
+      body: 'Penwright stellt seinen vollständigen MCP-Server (65 Werkzeuge) für Antigravity, Claude Desktop, Claude Code und Cursor bereit. Die Einrichtung findest du jederzeit unter <strong>Hilfe → MCP-Verbindung</strong>.',
     },
     ready: {
       title: 'Bereit loszulegen?',

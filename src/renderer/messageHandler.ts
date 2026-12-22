@@ -31,8 +31,6 @@ import {
   resetPdfZoom,
   isUpdatingFromExtension,
   openTab,
-  applyChatEvent,
-  resetChatUi,
 } from './appState.svelte';
 
 function ipadSkips(): boolean {
@@ -198,7 +196,6 @@ export function handleMessage(message: ExtensionMessage): void {
   if (msg.type === 'togglePanel') {
     if (msg.panel === 'sidebar') panelState.showSidebar = !panelState.showSidebar;
     if (msg.panel === 'preview') panelState.showPreview = !panelState.showPreview;
-    if (msg.panel === 'chat' && !ipadSkips()) panelState.showChat = !panelState.showChat;
   }
 
   // Open the About dialog from the native menu
@@ -213,17 +210,13 @@ export function handleMessage(message: ExtensionMessage): void {
   if (msg.type === 'showProjectSearch') {
     uiState.showProjectSearch = true;
   }
-  if (msg.type === 'chatEvent') {
-    const event = (msg as { event?: import('../shared/chatTypes').ChatStreamEvent }).event;
-    if (event) applyChatEvent(event);
-  }
   if (msg.type === 'addComment') {
     window.dispatchEvent(new CustomEvent('penwright:add-comment'));
   }
-  // Native context-menu → "Insert into Chat": capture the selection as a
-  // composer chip. App.svelte owns the capture via this window event.
-  if (msg.type === 'insertIntoChat') {
-    window.dispatchEvent(new CustomEvent('penwright:insert-into-chat'));
+  // Native context-menu → "Pin selection for AI (MCP)": capture the selection
+  // and save `.penwright/selection.json` for external MCP agents.
+  if (msg.type === 'pinSelectionForAi') {
+    window.dispatchEvent(new CustomEvent('penwright:pin-selection-for-ai'));
   }
   // The watcher detected an external change to the pinned file → the agent
   // applied the design. The pin is cleared on disk; chips stay until send.
@@ -331,7 +324,6 @@ export function handleMessage(message: ExtensionMessage): void {
       try { editorRef.current.commands.setContent(''); } catch {}
     }
     window.dispatchEvent(new CustomEvent('penwright:project-closed'));
-    resetChatUi();
   }
 
   // Renderer-side hooks for the zoom menu items.

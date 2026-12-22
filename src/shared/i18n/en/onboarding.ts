@@ -27,12 +27,12 @@ export const onboarding = {
       bullets: [
         '<strong>Direct formatting</strong> — the buttons in the toolbar at the top, just like in Word.',
         '<strong>The Look</strong> — open <code>style.typ</code> for the visual designer (the whole document), or pick a per-chapter Look in the status bar below.',
-        '<strong>Chat</strong> — describe what you need, or select text, right-click <strong>Insert into Chat</strong>, and say what should happen at that spot.',
+        '<strong>AI via MCP</strong> — select text, right-click <strong>Pin selection for AI (MCP)</strong>, and ask your AI agent (Antigravity, Claude, Cursor) what should happen at that spot.',
       ],
     },
     claude: {
-      title: 'Optional: Cursor or Claude',
-      body: 'The in-app chat (View → Chat) uses your Cursor account. You can still connect an external MCP host under <strong>Help → MCP Connection</strong> if you prefer Cursor IDE or Claude Desktop.',
+      title: 'Optional: Connect an AI agent via MCP',
+      body: 'Penwright ships a full MCP server (65 tools) for Antigravity, Claude Desktop, Claude Code, and Cursor. You can configure it anytime under <strong>Help → MCP Connection</strong>.',
     },
     ready: {
       title: 'Ready to get started?',

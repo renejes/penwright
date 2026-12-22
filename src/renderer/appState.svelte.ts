@@ -6,9 +6,6 @@
 import type { Editor } from '@tiptap/core';
 import { t } from '../shared/i18n/store.svelte';
 import type { DocumentSettings } from '../editor/lib/messages';
-import { formatTokenCount } from '../shared/chatModels';
-import { chatLive } from './chatLive.svelte';
-import type { ChatAnchor, ChatAttachment, ChatMode, ChatSessionsSnapshot, ChatStatus, ChatStreamEvent, ChatTurn } from '../shared/chatTypes';
 
 // ─── Editor State ───────────────────────────────
 export let editorRef: { current: Editor | null } = $state({ current: null });
@@ -39,12 +36,9 @@ export let projectState = $state({ open: false, name: '' });
 export let panelState = $state({
   showSidebar: true,
   showPreview: false,
-  showChat: false,
   sidebarTab: 'files' as 'files' | 'outline' | 'includes' | 'git' | 'comments' | 'design',
   sidebarWidth: 220,
   previewWidth: 400,
-  chatWidth: 360,
-  chatHeight: 280,
 });
 
 // ─── Document Zoom ──────────────────────────────
@@ -92,89 +86,6 @@ export let previewState = $state({
   // First heading of the active chapter — the preview scrolls to it on switch.
   scrollTarget: '',
 });
-
-// ─── In-app chat ────────────────────────────────
-export let chatUi = $state({
-  turns: [] as ChatTurn[],
-  streaming: false,
-  pendingAnchors: [] as ChatAnchor[],
-  pendingFiles: [] as { file: string; label: string }[],
-  pendingAttachments: [] as ChatAttachment[],
-  draft: '',
-  mode: 'agent' as ChatMode,
-  status: null as ChatStatus | null,
-  lastError: '',
-  usageLine: '',
-  connection: '' as string,
-  question: null as null | { id: string; text: string; options: string[] },
-  lastActivityAt: 0,
-  /** Bumps when a run ends, so a queued follow-up can start the next turn. */
-  runEpoch: 0,
-  sessions: { activeId: null, open: [], all: [] } as ChatSessionsSnapshot,
-});
-
-export function applyChatEvent(event: ChatStreamEvent): void {
-  if (event.kind === 'question') {
-    chatUi.question = { id: event.id, text: event.text, options: event.options ?? [] };
-    return;
-  }
-  if (event.kind === 'connection') {
-    chatUi.connection = event.state === 'reconnecting'
-      ? `reconnecting:${event.attempt ?? 1}`
-      : 'connected';
-    return;
-  }
-  if (event.kind !== 'done' && event.kind !== 'error' && event.kind !== 'heartbeat' && event.kind !== 'usage') {
-    chatLive.ingest(event);
-    return;
-  }
-  if (event.kind === 'done' || event.kind === 'error') {
-    const last = [...chatUi.turns].reverse().find(t => t.role === 'assistant');
-    if (last) chatLive.commit(last);
-  }
-  switch (event.kind) {
-    case 'heartbeat':
-      break;
-    case 'usage': {
-      const total = formatTokenCount(event.totalTokens ?? 0);
-      if (total) chatUi.usageLine = total;
-      else {
-        const bits: string[] = [];
-        if (event.inputTokens) bits.push(`${event.inputTokens}↓`);
-        if (event.outputTokens) bits.push(`${event.outputTokens}↑`);
-        if (bits.length) chatUi.usageLine = bits.join(' ');
-      }
-      break;
-    }
-    case 'done':
-      chatUi.streaming = false;
-      chatUi.runEpoch += 1;
-      if (event.error) chatUi.lastError = event.error;
-      break;
-    case 'error':
-      chatUi.lastError = event.message;
-      break;
-    default: {
-      const _never: never = event;
-      void _never;
-      break;
-    }
-  }
-}
-
-export function resetChatUi(): void {
-  chatUi.turns = [];
-  chatUi.streaming = false;
-  chatUi.pendingAnchors = [];
-  chatUi.pendingFiles = [];
-  chatUi.pendingAttachments = [];
-  chatUi.draft = '';
-  chatUi.lastError = '';
-  chatUi.usageLine = '';
-  chatUi.lastActivityAt = 0;
-  chatUi.runEpoch = 0;
-  chatUi.sessions = { activeId: null, open: [], all: [] };
-}
 
 // ─── Tab / File State ───────────────────────────
 export interface EditorTab {
@@ -315,7 +226,6 @@ export function switchToTab(index: number) {
 export let resizeBase = {
   sidebarWidth: 0,
   previewWidth: 0,
-  chatHeight: 0,
 };
 
 export function startSidebarResize() {
@@ -330,11 +240,4 @@ export function startPreviewResize() {
 }
 export function onPreviewResize(delta: number) {
   panelState.previewWidth = Math.max(200, Math.min(800, resizeBase.previewWidth - delta));
-}
-
-export function startChatResize() {
-  resizeBase.chatHeight = panelState.chatHeight;
-}
-export function onChatResize(delta: number) {
-  panelState.chatHeight = Math.max(160, Math.min(560, resizeBase.chatHeight - delta));
 }

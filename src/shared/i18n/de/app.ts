@@ -25,10 +25,11 @@ export const app: AppMessages = {
   // Status bar
   toggleSidebar: 'Seitenleiste umschalten',
   togglePreview: 'Vorschau umschalten',
-  toggleChat: 'Chat ein-/ausblenden',
   statusProject: 'Projekt',
   statusPreview: 'Vorschau',
-  statusChat: 'Chat',
+  pinSelectionForAi: 'Für KI markieren (MCP)',
+  selectTextToPin: 'Bitte zuerst Text markieren.',
+  selectionPinnedForAi: 'Auswahl für KI-Agenten markiert (abrufbar über penwright_get_selection).',
   macOnly: 'Nur am Mac',
   versionReadOnly: 'Nur lesen. Diese Version wird nicht verändert.',
   versionEditing: 'Du bearbeitest diese Version. Das Kapitel ändert sich erst, wenn du sie zur Hauptfassung machst.',

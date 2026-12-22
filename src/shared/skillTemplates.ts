@@ -1252,7 +1252,7 @@ Phrases like "make the whole document feel like a magazine", "give this an acade
 
 ### Level 2 — a specific spot (the pinned selection)
 
-Phrases like "design **this**", "make the selection a pull-quote", "set **this region** in two columns", "pull **this sentence** out as a margin note". The user marked the passage in Penwright (right-click → "Insert into Chat"), so:
+Phrases like "design **this**", "make the selection a pull-quote", "set **this region** in two columns", "pull **this sentence** out as a margin note". The user pinned the passage in Penwright (right-click → "Pin selection for AI (MCP)"), so:
 
 1. **Always call \`penwright_get_selection\` first.** It returns the pinned \`anchorText\` + \`occurrence\` (the exact spot, no offset math) **and** a \`context\` snapshot of the current look (theme / palette / fonts / layout / sectionStyle / usedElements). If it says nothing is pinned, the user may still have described the change in the chat — treat that as a Level-1 request, or ask them to mark the passage.
 2. **Act on the spot**, two ways:

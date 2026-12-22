@@ -1,6 +1,6 @@
 # Penwright — aktueller Stand
 
-> **Stand:** 2026-12-14 · App **0.22.0** · `MCP_SETUP_VERSION` **0.45.0** · Typst **0.15.1** · MCP **65 Tools** · SDK `@modelcontextprotocol/server` **2.0.0** · `@cursor/sdk` **1.5.2** (In-App-Agent, nur Mac)
+> **Stand:** 2026-12-22 · App **0.22.0** · `MCP_SETUP_VERSION` **0.45.0** · Typst **0.15.1** · MCP **65 Tools** · SDK `@modelcontextprotocol/server` **2.0.0**
 >
 > Diese Datei ist der **aktuelle** Stand, kein Changelog. Session-Verlauf: [handover.md](handover.md), [done/](done/). Offene Arbeit: [next-steps.md](next-steps.md). Architektur für Agents: [CLAUDE.md](../CLAUDE.md).
 
@@ -14,10 +14,10 @@ Zwei Hosts, ein Projektordner:
 
 | Host | Rolle |
 |---|---|
-| **Mac** | Electron-App. Schreiben, Gestalten, Live-PDF, Export, Chat, MCP. Typst-CLI ist gebündelt. |
-| **iPad** | Tauri-Schreibhost im selben Repo. Derselbe Editor, derselbe Ordner, **In-Process Typst-0.15.1-Live-PDF-Vorschau**, PDF-Export und projektweite Suche. Kein Design-Studio, kein Chat. |
+| **Mac** | Electron-App. Schreiben, Gestalten, Live-PDF, Export, MCP-Server. Typst-CLI ist gebündelt. |
+| **iPad** | Tauri-Schreibhost im selben Repo. Derselbe Editor, derselbe Ordner, **In-Process Typst-0.15.1-Live-PDF-Vorschau**, PDF-Export und projektweite Suche. Kein Design-Studio. |
 
-Projekt-first: jedes Projekt ist ein Ordner. Kapitelversionen (`versions/`), Auto-Backups, KI-Snapshots, UI-Präferenzen und In-App-Chats liegen darin. Die Mac-App startet am Start Screen und öffnet kein Projekt von allein. Dropbox ist die Wolke: der Ordner wandert, die Fassung wandert mit.
+Projekt-first: jedes Projekt ist ein Ordner. Kapitelversionen (`versions/`), Auto-Backups, KI-Snapshots und UI-Präferenzen liegen darin. Die Mac-App startet am Start Screen und öffnet kein Projekt von allein. Dropbox ist die Wolke: der Ordner wandert, die Fassung wandert mit.
 
 Zwei Eingänge auf dem Mac:
 
@@ -70,7 +70,7 @@ Schreibhost für einen Projektordner, den man auswählen kann (Dropbox eingeschl
 
 **Kann:** Projekt öffnen, aus Vorlage oder Preset anlegen, schließen. Kapitel bearbeiten, Ordner und Bilder, Kapitel (`#include`) und Kommentare. **In-Process Typst-0.15.1-Live-PDF-Vorschau** (komplett offline mit gebündelten OFL-Fonts & `@preview`-Packages, Einzel-/Doppelseite, Vorschau-Zoom, Klick im PDF → Sprung zur Textstelle, Auto-/Manuell-Modus) sowie **PDF-Export** direkt in den Projektordner. Versionen anlegen, lesen, bearbeiten, umbenennen, löschen, zur Hauptfassung machen. Suchen und Ersetzen **im offenen Kapitel und im gesamten Projekt** (`Cmd+Shift+F`, `style.typ` bleibt geschützt), Querverweis, `@` aus den `.bib`-Dateien inklusive `zotero.bib`. PDFs im Projekt öffnen, auch unter `sources/`. Einen Zotero-PDF-Ordner einmal wählen und die verknüpfte PDF daraus öffnen, ohne sie nach `sources/` zu kopieren; der Abgleich ist der Dateiname aus `zotero.bib`. Auto-Backups und die letzte KI-Änderung. Menüknopf mit denselben Namen wie die Mac-Menüleiste, soweit die Aktion hier läuft.
 
-**Kann nicht:** DOCX-/Druck-/Web-Export, In-App-Chat, Design-Werkzeuge (`style.typ` bleibt unangetastet), eine Better-BibTeX-Datei beobachten. Die Bibliothek verknüpft man auf dem Mac. Das iPad liest die `zotero.bib`, die schon im Projekt liegt.
+**Kann nicht:** DOCX-/Druck-/Web-Export, Design-Werkzeuge (`style.typ` bleibt unangetastet), eine Better-BibTeX-Datei beobachten. Die Bibliothek verknüpft man auf dem Mac. Das iPad liest die `zotero.bib`, die schon im Projekt liegt.
 
 ---
 
@@ -82,8 +82,6 @@ Schreibhost für einen Projektordner, den man auswählen kann (Dropbox eingeschl
 - **Nicht erlaubt:** Penwright weitergeben; Code aus diesem Repo in ein anderes Projekt, Produkt oder einen Fork übernehmen.
 
 Rechtstext: [`LICENSE.md`](../LICENSE.md) (PolyForm Strict 1.0.0 plus zusätzliche Erlaubnisse). Gebündelte Typst-Packages und Fonts behalten ihre eigenen Lizenzen (`THIRD_PARTY_LICENSES.md`). Code-PRs werden nicht angenommen (`CONTRIBUTING.md`).
-
-Der In-App-Chat auf dem Mac rechnet über das **Cursor-Abo** der nutzenden Person ab, nicht über Penwright.
 
 ---
 
@@ -99,17 +97,7 @@ Der In-App-Chat auf dem Mac rechnet über das **Cursor-Abo** der nutzenden Perso
 
 **Optik (Mac und iPad-Oberfläche).** Dieselbe Suite wie Sprechblatt und apROPos: Schreibtisch `#f1f2f5`, Seitenleiste `#f8f8fa`, Papier weiß, Tinte `#18181b` / `#52525b` / `#71717a`, Radien 8/12/16. Fokusfarbe Penwright ist Orange `#c2410c` (Hover `#9a3412`, Fläche `#fff7ed`). Toolbar, Startbildschirm und Seitenleiste nutzen Lucide. Auf dem Mac startet der Editor in der **Satz-Ansicht**: zentriertes Papierblatt auf `--desk-bg` (Breite & Ränder aus `layout.paper`/`margin`), Live-Design-Spiegel aus `style.json` (bzw. per `styleInference` aus handgeschriebener `style.typ`) inkl. gebündelter OFL-Schriften und Kapitel-Look sowie dezenter Typst-Seitenzahl-Marker (`S. X`) aus dem kompilierten PDF am linken Blattrand. Ein Klick in der Statusleiste (`Satz-Ansicht` / `Manuskript`) schaltet jederzeit zurück auf die schlichte, durchgehend weiße Schreibfläche (Standard auf dem iPad).
 
-**KI — Chat in der App (nur Mac).** `@cursor/sdk` **1.5.2** im Main-Prozess (`src/main/cursorAgentHost.ts`). Der Renderer importiert das SDK nie. **Ansicht → Chat** (`Cmd+J`). Einheitliche, abgerundete Composer-Karte im Antigravity-Stil mit automatisch mitwachsendem Eingabefeld, schwebendem `@`-Menü, integriertem `+`/Modus-Modell-Pill, Kontext-Zusammenfassen-Icon und rundem Senden-/Stopp-Button. Anmeldung unter Einstellungen → Cursor. Mehrere Chats pro Projekt unter `<projekt>/.penwright/cursor-agent/`.
-
-Der Antworttext kommt tokenweise und wird als Markdown gezeichnet (Überschriften, Listen, Zitate, Tabellen, Code, fett, kursiv, Links). **Kontext zusammenfassen** ruft `agent.summarize()` auf. Fehlschlag lässt den Verlauf stehen. Eine gekürzte Abschrift wird als Fallback bezeichnet, nicht als volle Zusammenfassung. Reißt die Verbindung ab, steht im Chat „Neuverbinden“.
-
-Rückfragen laufen über das eigene Werkzeug `ask_user`. Das eingebaute `askQuestion` lehnt das lokale SDK ab. Der Lauf wartet, bis im Chat geantwortet wird. Stopp bricht die Frage ab.
-
-Dateiwerkzeuge des Agenten (Lesen, Schreiben, Ersetzen, Suchen) gehen durch `src/main/draftFs.ts`. Lesen kommt von der Platte. Schreiben und Löschen bleiben im Speicher und werden erst nach einem erfolgreichen Lauf übernommen. `.git`, `node_modules` und `.penwright` werden nicht geschrieben. Die 65 MCP-Werkzeuge, vor allem Design, schreiben weiter direkt. Die Regel `.cursor/rules/penwright-chat.mdc` wird beim Öffnen des Chats neu geschrieben und sagt dem Agenten: Manuskript über die Dateiwerkzeuge, Design über MCP, Entscheidungen über `ask_user`, keine Shell.
-
-Geladen werden die Projektregeln (`settingSources: ['project']`), nicht `~/.cursor/mcp.json`. Shell und Unter-Agenten sind aus. Auto-Review ist an, die Sandbox aus, damit das MCP-Binary und die Websuche laufen. Kein Cloud-Agent. Der iPad-Host hat diesen Chat nicht.
-
-**KI — externe Hosts.** MCP-Server, 65 Tools. `penwright_save_version` legt eine benannte Kapitelfassung unter `versions/` ab. Wiederherstellen tauscht sie mit der lebenden Datei. Beim Start schreibt Penwright sich nach **`~/.cursor/mcp.json`** und kopiert das gebündelte MCP-Binary. Claude Code optional (Hilfe → MCP-Verbindung). Claude Desktop eigener Wizard.
+**KI — MCP-Server (anbieteroffen, 65 Tools).** Penwright verzichtet bewusst auf einen fest verdrahteten In-App-Chat und arbeitet stattdessen über seinen eigenständigen MCP-Server mit dem KI-Host deiner Wahl (**Antigravity**, **Claude Desktop**, **Claude Code**, **Cursor IDE**, **Codex**). Rechtsklick auf markierten Text → **Für KI markieren (MCP)** schreibt `.penwright/selection.json` für `penwright_get_selection`; `penwright_render_page` zeigt dem Agenten das gerenderte PDF; `penwright_save_version` legt eine benannte Kapitelfassung unter `versions/` ab; jeder fremde Edit landet automatisch auf dem Undo-Stapel (`penwright/ai-snapshots/`). Beim Start registriert Penwright sich in **`~/.cursor/mcp.json`** und aktualisiert das gebündelte MCP-Binary; Claude Code und Claude Desktop sind über **Hilfe → MCP-Verbindung** bzw. den Wizard erreichbar.
 
 ---
 
@@ -123,8 +111,7 @@ Geladen werden die Projektregeln (`settingSources: ['project']`), nicht `~/.curs
 | Satz | gebündeltes Typst **0.15.1** (CLI auf Mac, In-Process Rust auf iPad), 24 Packages, 7 OFL-Familien (meist variabel) |
 | Persistenz | electron-store (`penwright-settings`) auf dem Mac + projektlokales `.penwright/` und `versions/` |
 | MCP | `@modelcontextprotocol/server` 2.0.0 · Zod 4 · Bun-Binary + Node-esbuild-Fallback |
-| In-App-Agent | `@cursor/sdk` **1.5.2** · Host `src/main/cursorAgentHost.ts` · Entwurf `src/main/draftFs.ts` · UI `ChatPanel.svelte` |
-| Hosts | In-App-Chat (Mac) · Cursor IDE · Claude Desktop · Claude Code |
+| KI-Hosts | Antigravity · Claude Desktop · Claude Code · Cursor IDE · Codex (über MCP) |
 
 ---
 
@@ -132,7 +119,7 @@ Geladen werden die Projektregeln (`settingSources: ['project']`), nicht `~/.curs
 
 `npm test` ist das Gate vor jedem Commit und in `package:{mac,win,linux}` (~2 min):
 
-`check:mcp` → `typecheck` (0 Fehler, 0 Warnungen) → Unit (Round-Trip inkl. URL-/Raw-/Math-/Kommentar-Härtung, iPad-Host inkl. Pre-Restore-Safety-Backup, Makros, HTML, DOCX-Magazin + DOCX-33-Preset-Korpus, Easy-Writing-Import, Chat-Allowlist, Zotero-PDF, …) → DOM-Popups → Korpus-Round-Trip → Pixel-Gate → MCP-E2E (inkl. Style-Guard).
+`check:mcp` → `typecheck` (0 Fehler, 0 Warnungen) → Unit (Round-Trip inkl. URL-/Raw-/Math-/Kommentar-Härtung, iPad-Host inkl. Live-PDF & Pre-Restore-Safety-Backup, Cloud-/Dropbox-Sync, Makros, HTML, DOCX-Magazin + DOCX-33-Preset-Korpus, Easy-Writing-Import, Zotero-PDF, …) → DOM-Popups → Korpus-Round-Trip → Pixel-Gate → MCP-E2E (inkl. Style-Guard).
 
 Die Round-Trip-Baseline ist leer. Das Pixel-Gate hasht **Pixel**, nicht PNG-Bytes, und ignoriert System-Fonts. Korpus zeigt auf echte Projekte außerhalb des Repos (`penwright.corpus.json`, git-ignoriert).
 
@@ -141,7 +128,7 @@ Die Round-Trip-Baseline ist leer. Das Pixel-Gate hasht **Pixel**, nicht PNG-Byte
 ## Distribution
 
 - **macOS / Apple Silicon:** **0.22.0**, Developer ID `Rene Jesser (3LAHNFWNT3)`, nicht notariert (`mac.notarize: false`). DMG: `release/Penwright-0.22.0-arm64.dmg`. WYSIWYG-Satz-Ansicht mit Papierblatt-Satzspiegel, Live-Design-Spiegel (inkl. gebündelter OFL-Fonts) und echten PDF-Seitenmarkern, verankertes Link-Popover, mark-übergreifendes Suchen & Ersetzen, Dokumentstatistik mit Wortziel, bereinigtes HTML-Paste, verbesserter DOCX-Export (Kopf-/Fußzeilen, Kommentare, Querverweise, Tabellenbreiten), einheitlicher Verlauf (**Fassungen** | **Auto & KI**), gehärtete Style-/Backup-Guards sowie Dropbox-/Cloud-Sync-Konflikterkennung & Vergleichsdialog. Erststart über Rechtsklick → Öffnen.
-- **iPad:** **0.22.0** (`online.penwright.ipad`, Entwicklungsprofil, Team `3LAHNFWNT3`, installiert auf dem gekoppelten **iPad Air 11 RJ**) inkl. **In-Process Typst-0.15.1-Live-PDF-Vorschau** (offline mit gebündelten OFL-Fonts & `@preview`-Packages), PDF-Export in den Projektordner, projektweiter Suche (`Cmd+Shift+F`), Klick-im-PDF-Sprung und Dropbox-/Cloud-Sync-Konflikt-Handling. Kein App-Store-Paket. Der DMG ist nur der Mac. Chat, Design-Studio und der Schreibbaum bleiben auf dem Mac. Beim ersten Start muss der Entwickler auf dem Gerät vertraut werden: Einstellungen → Allgemein → VPN und Geräteverwaltung.
+- **iPad:** **0.22.0** (`online.penwright.ipad`, Entwicklungsprofil, Team `3LAHNFWNT3`, installiert auf dem gekoppelten **iPad Air 11 RJ**) inkl. **In-Process Typst-0.15.1-Live-PDF-Vorschau** (offline mit gebündelten OFL-Fonts & `@preview`-Packages), PDF-Export in den Projektordner, projektweiter Suche (`Cmd+Shift+F`), Klick-im-PDF-Sprung und Dropbox-/Cloud-Sync-Konflikt-Handling. Kein App-Store-Paket. Der DMG ist nur der Mac. Design-Studio und der Schreibbaum bleiben auf dem Mac. Beim ersten Start muss der Entwickler auf dem Gerät vertraut werden: Einstellungen → Allgemein → VPN und Geräteverwaltung.
 - **Windows:** verdrahtet, auf echtem Gerät **nicht** verifiziert.
 - **Linux:** AppImage-Pfad existiert; Claude-Desktop-Wizard n/a.
 - Kein Auto-Updater. Domain `penwright.online` ist kanonisch, aber noch nicht registriert. Handbuch liegt in der App (`handbook.md` / `handbuch.md`).

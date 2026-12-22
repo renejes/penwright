@@ -22,7 +22,7 @@ Penwright is one of three apps that **fit together, and each also works on its o
 
 Open any of them alone. Used together: research → write in Easy Writing → open that folder here and design. Penwright does **not** rewrite the manuscript (`[@key]` stays `[@key]`). Wording changes belong back in Easy Writing.
 
-**AI in the app.** With a [Cursor](https://cursor.com) account you can chat **inside Penwright** (View → Chat). The agent edits the open project through the same MCP tools Cursor IDE and Claude Desktop use. Penwright stays free; usage is billed to your Cursor plan. Without a Cursor account the editor, preview and export still work.
+**AI via MCP.** Penwright ships a standalone **MCP server with 65 tools** for **Antigravity**, **Claude Desktop**, **Claude Code**, **Cursor IDE**, or **Codex**. Work with whichever AI host you already prefer — no vendor lock-in and no second chat inside the editor.
 
 ---
 
@@ -70,7 +70,7 @@ To stop working on a project without quitting the app, use **File -> Close Proje
 | [Project][Preview]  Chapter Look ▾  1,247 words · …  DE |
 +--------------------------------------------------------------+
 ```
-The **navigation tabs** (Files / Outline / Chapters / Project / Comments) sit in the top bar; clicking one shows that panel, clicking the active one collapses the sidebar. The **＋ button** on the left of the toolbar opens the insert menu (see [Inserting content](#inserting-content---button--and-)). The **status bar centre** is the contextual **Look** control (Chapter Look / Global-Look / Look — see [the Look model](#design--the-look-model)). There is no separate "Design" tab — design lives in `style.typ` and the status bar. **Chat** sits under the editor (same width as the page); the PDF preview keeps the full window height. See [In-app Chat](#in-app-chat).
+The **navigation tabs** (Files / Outline / Chapters / Project / Comments) sit in the top bar; clicking one shows that panel, clicking the active one collapses the sidebar. The **＋ button** on the left of the toolbar opens the insert menu (see [Inserting content](#inserting-content---button--and-)). The **status bar centre** is the contextual **Look** control (Chapter Look / Global-Look / Look — see [the Look model](#design--the-look-model)). There is no separate "Design" tab — design lives in `style.typ` and the status bar.
 
 **Interface language (English / German):** Penwright picks your OS language on first launch. Switch it anytime with the small **DE/EN toggle** at the right of the status bar, or under **Document → Document Settings → Interface**. (This is the *app* language — separate from a document's text language, which is `#set text(lang: …)`.)
 
@@ -80,7 +80,6 @@ The **navigation tabs** (Files / Outline / Chapters / Project / Comments) sit in
 |-------|----------|-------------------|
 | Sidebar (left) | `Cmd+Alt+B` | **Project** |
 | Preview (right) | `Cmd+Shift+P` | **Preview** |
-| Chat (under the editor) | `Cmd+J` | — (or **View → Toggle Chat**) |
 
 All panels are resizable by dragging their edges.
 
@@ -111,7 +110,7 @@ All project-level and document-level actions live in the **native menu bar** (to
 
 - **File** — New Project (`Cmd+N`), Open Project (`Cmd+O`), Close Project (`Cmd+Shift+W`), **Save Project as Preset…**, Save (`Cmd+S`), Save As (`Cmd+Shift+S`), Export PDF / DOCX, **Export to Web (HTML)**, Import Markdown, Link Zotero Library, Open Sources Folder, Add Citation Manually
 - **Edit** — Undo / Redo / Cut / Copy / Paste / Select All, Find & Replace (`Cmd+F`), **Find in Project…** (`Cmd+Shift+F`), **Add Comment** (`Cmd+Alt+M`), **Insert Reference…** (`Cmd+Alt+L`), Undo AI Edit
-- **View** — Toggle Sidebar (`Cmd+Alt+B`), Toggle Preview (`Cmd+Shift+P`), **Toggle Chat** (`Cmd+J`), plus standard window/zoom roles
+- **View** — Toggle Sidebar (`Cmd+Alt+B`), Toggle Preview (`Cmd+Shift+P`), plus standard window/zoom roles
 - **Document** — Document Settings (**interface language** + document language + bibliography style; the document's Look lives in `style.typ`), Merge Document, Split into Chapters, Open as Typst Source, Ensure Bibliography
 - **Help** — Show Introduction, User Guide, Keyboard Shortcuts (`Cmd+/`), Report Issue, **MCP Connection…**, **Connect to Claude Desktop…**, **Open Crash Reports** (opens `<userData>/crash-reports/` in Finder); About on Windows / Linux
 
@@ -317,7 +316,7 @@ This tab unifies **manual chapter versions**, **auto-backups**, and **AI undo** 
 - Resolved comments are hidden by default; the "Show resolved" checkbox brings them back
 - Full workflow: see the **[Comments & Notes](#comments--notes)** section below
 
-> **Note:** there is no longer a "Design" sidebar tab. Design now lives **where it applies** — open `style.typ` for the whole-document Look, use the status-bar control for a chapter's Look, and **View → Chat** (or right-click → "Insert into Chat") for a single spot. See [the Look model](#design--the-look-model).
+> **Note:** there is no longer a "Design" sidebar tab. Design now lives **where it applies** — open `style.typ` for the whole-document Look, use the status-bar control for a chapter's Look, or right-click → **"Pin selection for AI (MCP)"** for a single spot with your MCP agent. See [the Look model](#design--the-look-model).
 
 ---
 
@@ -796,57 +795,11 @@ The dialog shows:
 
 ---
 
-## In-app Chat
+## MCP Server — AI integration with Antigravity, Claude, Cursor & Co.
 
-The chat lives **in Penwright**, under the editor. You talk; the agent edits the open project. You do not need Cursor IDE or Claude Desktop for that — they remain optional (see [MCP Server](#mcp-server--ai-integration-with-claude-desktop--co)).
+Penwright ships a built-in, vendor-agnostic MCP server (Model Context Protocol) for **Antigravity**, **Claude Desktop**, **Claude Code**, **Cursor IDE**, or **Codex**. Select a passage in the editor and right-click → **Pin selection for AI (MCP)** so your connected agent can read that exact passage plus the current design snapshot via `penwright_get_selection`.
 
-Penwright does not sell tokens. The chat uses **your Cursor account**. Without signing in, the rest of the app is unchanged.
-
-### Sign in
-
-1. Open **Document → Document Settings…** (or **Penwright → Settings** / `Cmd+,`) and the **Cursor** section — or the Sign-in button in an empty chat.
-2. Sign in in the browser. Penwright stores a key (about 90 days). Signing in to the Cursor IDE is a different login; you need this one once.
-3. Pick the model, Fast, and thinking effort in the chat dropdown (next to Agent / Plan). That choice is remembered on this machine.
-
-Usage goes to your Cursor plan. Penwright stays free.
-
-### Open the chat
-
-- **View → Toggle Chat** (`Cmd+J`)
-- A project must be open — the agent works inside that folder and cannot create folders on its own.
-
-The panel is only as wide as the editor. The PDF preview stays full height.
-
-### Write a message
-
-- The input sits inside a single rounded composer card that **grows automatically as you type** (scrolling smoothly once it reaches about half the chat panel's height).
-- **Enter** sends, **Shift+Enter** inserts a new line.
-- **+** on the left of the composer attaches files (images, PDFs, `.typ`, …). Typing **@** opens a floating picker directly above the card for chapters or project files.
-- The **Mode / Model dropdown** (`Agent · Model ▾`) switches between **Agent** (acts on the project) and **Plan** (thinks first), plus model, speed and thinking effort.
-- On the right sit the **Summarize context** icon and the circular **Send (`↑`) / Stop (`■`)** button. While a reply is streaming, you can type a follow-up and queue it with **Add to next turn**.
-- Right-click a selection in the editor → **Insert into Chat** to pin that passage to your prompt.
-
-The editor refreshes when files on disk change — the same watcher as for Cursor IDE or Claude. Design changes still go through compile-then-keep; a failed look is rolled back. AI edits land on the same undo stack as every other agent (**History & Restore → AI changes**).
-
-### Several chats in one project
-
-Each project can have many conversations:
-
-- **+** in the chat header starts a new empty chat (and a new tab).
-- **Clock** opens the history of every chat in this project. × deletes one.
-- **Tabs** at the bottom switch between the chats you have open (up to seven). Closing a tab hides it; the conversation stays in history.
-
-The title is the first message you sent. Chats live in `<project>/.penwright/cursor-agent/` — they travel with the folder, not with the machine. Copy the project, copy the chats.
-
-Stop a running reply before switching or starting another chat.
-
----
-
-## MCP Server — AI integration with Claude Desktop & Co.
-
-Penwright ships a built-in MCP server (Model Context Protocol). The **in-app chat** uses it automatically. The same server also lets **Cursor IDE**, **Claude Desktop**, **Claude Code** or **Codex Desktop** work on your Typst documents if you prefer those apps.
-
-> **Note:** the MCP server is **unlocked for everyone** — all 65 tools, no key, no time limit. See [License](#license). The in-app chat additionally needs a Cursor account (that is Cursor's billing, not a Penwright lock).
+> **Note:** the MCP server is **unlocked for everyone** — all 65 tools, no key, no time limit. See [License](#license).
 
 ### Setup: Cursor (default)
 
@@ -1106,7 +1059,6 @@ The MCP server also exposes five **prompts** backed by the deployed `.claude/ski
 | Insert Reference | `Cmd+Alt+L` |
 | Toggle sidebar | `Cmd+Alt+B` |
 | Toggle preview | `Cmd+Shift+P` |
-| Toggle chat | `Cmd+J` |
 | Undo | `Cmd+Z` |
 | Redo | `Cmd+Shift+Z` |
 | Bold | `Cmd+B` |

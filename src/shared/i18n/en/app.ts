@@ -24,10 +24,11 @@ export const app = {
   // Status bar
   toggleSidebar: 'Toggle project sidebar',
   togglePreview: 'Toggle preview panel',
-  toggleChat: 'Toggle chat',
   statusProject: 'Project',
   statusPreview: 'Preview',
-  statusChat: 'Chat',
+  pinSelectionForAi: 'Pin selection for AI (MCP)',
+  selectTextToPin: 'Select some text first.',
+  selectionPinnedForAi: 'Selection pinned for AI agents (readable via penwright_get_selection).',
   /** iPad: the control stays where it is and does not run. */
   macOnly: 'Mac only',
   versionReadOnly: 'Read only. This version is not changed.',

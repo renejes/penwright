@@ -1,15 +1,13 @@
 <script lang="ts">
   /**
-   * Settings — interface language, Cursor account, and (when a project is
-   * open) document language / bibliography / preview.
+   * Settings — interface language and (when a project is open) document
+   * language / bibliography / preview.
    *
    * Typography, layout and design live in the Design sidebar tab.
    */
 
   import type { DocumentSettings } from '../lib/messages';
   import { t, i18nState, setLocale } from '@shared/i18n/store.svelte';
-  import type { ChatStatus } from '../../shared/chatTypes';
-  import { onMount } from 'svelte';
 
   let {
     settings,
@@ -38,10 +36,6 @@
   });
   $effect(() => {
     local = { ...settings };
-  });
-
-  onMount(() => {
-    void loadCursor();
   });
 
   // App / interface language. Global (not part of the per-document settings) —
@@ -96,42 +90,6 @@
   function handleKeydown(e: KeyboardEvent) {
     if (e.key === 'Escape') onClose();
   }
-
-  const api = (window as unknown as {
-    electronAPI?: { invoke(channel: string, ...args: unknown[]): Promise<unknown> };
-  }).electronAPI;
-
-  let cursorStatus = $state<ChatStatus | null>(null);
-  let cursorBusy = $state(false);
-  let cursorError = $state('');
-
-  async function loadCursor(): Promise<void> {
-    if (!api) return;
-    try {
-      cursorStatus = await api.invoke('chat:status') as ChatStatus;
-    } catch {
-      cursorStatus = null;
-    }
-  }
-
-  async function cursorLogin(): Promise<void> {
-    if (!api) return;
-    cursorBusy = true;
-    cursorError = '';
-    try {
-      const res = await api.invoke('chat:login') as { ok: boolean; error?: string };
-      if (!res?.ok) cursorError = res?.error || t().chat.loginFailed;
-      await loadCursor();
-    } finally {
-      cursorBusy = false;
-    }
-  }
-
-  async function cursorLogout(): Promise<void> {
-    if (!api) return;
-    await api.invoke('chat:logout');
-    await loadCursor();
-  }
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
@@ -156,25 +114,6 @@
           </select>
         </label>
         <p class="settings-hint">{t().settings.interfaceLanguageHint}</p>
-      </div>
-
-      <div class="settings-section">
-        <h3>{t().chat.cursorSection}</h3>
-        {#if cursorStatus?.loggedIn && cursorStatus.expired}
-          <p class="settings-hint">{t().chat.expired}</p>
-          <button type="button" class="settings-btn settings-btn-primary" onclick={() => void cursorLogin()} disabled={cursorBusy}>{t().chat.signIn}</button>
-        {:else if cursorStatus?.loggedIn}
-          <p class="settings-hint">
-            {cursorStatus.email ? t().chat.signedInAs(cursorStatus.email) : t().chat.signedIn}
-          </p>
-          <p class="settings-hint">{t().chat.cursorChatHint}</p>
-          <button type="button" class="settings-btn settings-btn-secondary" onclick={() => void cursorLogout()}>{t().chat.signOut}</button>
-        {:else}
-          <p class="settings-hint">{t().chat.signInBody}</p>
-          <button type="button" class="settings-btn settings-btn-primary" onclick={() => void cursorLogin()} disabled={cursorBusy}>{t().chat.signIn}</button>
-          {#if cursorError}<p class="settings-hint">{cursorError}</p>{/if}
-        {/if}
-        <p class="settings-hint">{t().chat.disclaimer}</p>
       </div>
 
       {#if hasProject}

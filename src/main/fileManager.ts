@@ -433,7 +433,7 @@ export function closeProject(): void {
   // offers to undo a change made in the previous one, and pressing it writes
   // into a project the user has closed.
   import('./ipcHandlers').then(({ clearDesignUndo }) => clearDesignUndo());
-  import('./cursorAgentHost').then(({ disposeChatAgent }) => { void disposeChatAgent(); });
+  // Dispose any open project state cleanly.
   if (closingProjectDir) clearSession(closingProjectDir);
   writeActiveProject(null);
 

@@ -27,14 +27,6 @@ const ZOTERO_PDF_KEY = 'penwright-ipad-zotero-pdf-folder';
 
 type Listener = (msg: ExtensionMessage) => void;
 
-const CHAT_STATUS = {
-  loggedIn: false,
-  projectBound: false,
-  modelId: '',
-  modelParams: [] as unknown[],
-  running: false,
-};
-
 function readJson<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key);
@@ -328,13 +320,13 @@ export class IpadHost {
       case 'persist:getPanelState': {
         const stored = readJson<Record<string, unknown>>(PANEL_KEY, {});
         this.previewOpen = stored.showPreview === true;
-        return { ...stored, showChat: false };
+        return stored;
       }
       case 'persist:savePanelState': {
         const incoming = (args[0] ?? {}) as Record<string, unknown>;
         const wasOpen = this.previewOpen;
         this.previewOpen = incoming.showPreview === true;
-        localStorage.setItem(PANEL_KEY, JSON.stringify({ ...incoming, showChat: false }));
+        localStorage.setItem(PANEL_KEY, JSON.stringify(incoming));
         if (!wasOpen && this.previewOpen && this.project && !this.compiler.hasPdf) {
           void this.triggerCompile();
         }
@@ -368,14 +360,6 @@ export class IpadHost {
       }
       case 'spellcheck:setLanguage':
         return true;
-      case 'chat:status':
-        return CHAT_STATUS;
-      case 'chat:models':
-        return [];
-      case 'chat:history':
-        return [];
-      case 'chat:sessions':
-        return { activeId: null, open: [], all: [] };
       case 'agent:activity':
       case 'crash:getLatest':
         return null;

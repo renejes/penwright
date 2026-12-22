@@ -109,7 +109,6 @@
       head('view', m.view),
       item('sidebar', m.toggleSidebar, () => { panelState.showSidebar = !panelState.showSidebar; }, { dim: !project }),
       item('preview', m.togglePreview, () => { panelState.showPreview = !panelState.showPreview; }, { dim: !project }),
-      item('chat', m.toggleChat, macOnly, { macOnly: true }),
       head('editor-zoom', m.editorZoom),
       item('zin', m.zoomIn, zoomEditorIn),
       item('zout', m.zoomOut, zoomEditorOut),

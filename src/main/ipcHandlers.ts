@@ -125,29 +125,9 @@ import {
 import { listProjectLabels } from './projectLabels';
 import { listProjectMacros } from './projectMacros';
 import { listComments, createComment, updateComment, deleteComment, type CreateArgs, type UpdateArgs, type ListOptions } from './commentManager';
-import {
-  cancelChat,
-  answerChatQuestion,
-  closeChatTab,
-  deleteChatSession,
-  getChatHistory,
-  getChatSessions,
-  getChatStatus,
-  listChatModels,
-  loginChat,
-  logoutChat,
-  newChatSession,
-  pickChatFiles,
-  sendChat,
-  summarizeChat,
-  setChatModel,
-  switchChatSession,
-} from './cursorAgentHost';
-import type { ChatAnchor, ChatSendRequest } from '../shared/chatTypes';
-
 // ─── Selection-pin design snapshot (helpers) ─────────────────────
-// Used when pinning a selection ("In Chat einfügen") to capture the
-// document's current look so the agent designs the spot in harmony.
+// Used when pinning a selection ("Pin selection for AI") to capture the
+// document's current look so any MCP agent designs the spot in harmony.
 
 /**
  * Best-effort match of the current style against a built-in theme. Compares
@@ -190,7 +170,7 @@ function scanUsedDesignSignals(content: string): string[] {
   return signals.filter(s => s.re.test(content)).map(s => s.tag);
 }
 
-function pinAnchorFromInput(input: SelectionAnchorInput | ChatAnchor): { ok: true } | { ok: false; error: string } {
+function pinAnchorFromInput(input: SelectionAnchorInput): { ok: true } | { ok: false; error: string } {
   if (!appState.projectDir) return { ok: false, error: 'No project open.' };
   const projectDir = appState.projectDir;
   const abs = path.resolve(projectDir, input.file);
@@ -921,42 +901,6 @@ export function setupIPC(): void {
   ipcMain.handle('preview:compile', () => {
     getCompiler()?.compilePdf();
     return { ok: true };
-  });
-
-  // ─── In-app Cursor chat ───
-  ipcMain.handle('chat:status', () => getChatStatus());
-  ipcMain.handle('chat:login', () => loginChat());
-  ipcMain.handle('chat:logout', () => logoutChat());
-  ipcMain.handle('chat:setModel', (_event, payload: string | { modelId?: string; params?: { id: string; value: string }[] }) => {
-    if (typeof payload === 'string') return setChatModel(payload);
-    return setChatModel(String(payload?.modelId ?? ''), payload?.params);
-  });
-  ipcMain.handle('chat:models', () => listChatModels());
-  ipcMain.handle('chat:history', () => getChatHistory());
-  ipcMain.handle('chat:sessions', () => getChatSessions());
-  ipcMain.handle('chat:new', () => newChatSession());
-  ipcMain.handle('chat:switch', (_event, id: unknown) => switchChatSession(String(id ?? '')));
-  ipcMain.handle('chat:closeTab', (_event, id: unknown) => closeChatTab(String(id ?? '')));
-  ipcMain.handle('chat:delete', (_event, id: unknown) => deleteChatSession(String(id ?? '')));
-  ipcMain.handle('chat:cancel', () => cancelChat());
-  ipcMain.handle('chat:summarize', () => summarizeChat());
-  ipcMain.handle('chat:answer', (_event, payload: { id?: string; text?: string }) => answerChatQuestion(String(payload?.id ?? ''), String(payload?.text ?? '')));
-  ipcMain.handle('chat:pickFiles', () => pickChatFiles());
-  ipcMain.handle('chat:send', async (_event, payload: ChatSendRequest) => {
-    if (payload?.liveContent && appState.currentFilePath) {
-      appState.currentContent = payload.liveContent;
-      appState.isDirty = true;
-    }
-    if (appState.isDirty) await saveFile();
-    const anchors = payload?.anchors ?? [];
-    if (anchors.length > 0) pinAnchorFromInput(anchors[anchors.length - 1]);
-    return sendChat({
-      text: payload?.text ?? '',
-      mode: payload?.mode,
-      anchors,
-      files: payload?.files ?? [],
-      attachments: payload?.attachments ?? [],
-    });
   });
 
   // ─── MCP Setup (Claude Desktop integration) ───

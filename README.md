@@ -18,7 +18,7 @@ From academic theses to design-grade magazines, brochures and reports.
 
 Penwright is for **writing and design** in one place: a rich WYSIWYG editor, and on the Mac a live PDF,
 themes and print export — without installing Typst (the CLI is bundled with the Mac app). Every project is
-a folder. Chapter versions, auto-backups, comments, design tokens and in-app chats live
+a folder. Chapter versions, auto-backups, comments and design tokens live
 inside it, so copying the folder — Dropbox included — takes the whole state along.
 
 The app is **free for everyone, including companies.** You may run it. You may not reuse
@@ -28,8 +28,8 @@ this repository’s source in another project. Details below.
 
 | Host | What it is |
 |---|---|
-| **Mac** | The Electron app. Writing, design, live PDF, export, in-app chat, MCP. |
-| **iPad** | A Tauri writing host in the same repo. The same editor, the same project folder, **in-process Typst 0.15.1 live PDF preview**, PDF export and project-wide search. No design studio, no chat. |
+| **Mac** | The Electron app. Writing, design, live PDF, export, MCP server. |
+| **iPad** | A Tauri writing host in the same repo. The same editor, the same project folder, **in-process Typst 0.15.1 live PDF preview**, PDF export and project-wide search. No design studio. |
 
 The Mac app does not auto-reopen a project. It starts at the Start Screen.
 
@@ -80,7 +80,7 @@ The iPad app is for writing in a project that already lives in a folder you can 
 **It does not**
 
 - Export DOCX, print-ready bleed PDF or web
-- Run the in-app chat or the design tools (`style.typ` stays untouched on iPad)
+- Run the design tools (`style.typ` stays untouched on iPad)
 - Watch a Better BibTeX export. Linking the library — copying `zotero.bib` and keeping it updated while Zotero runs — stays on the Mac. The iPad reads the `zotero.bib` that is already in the project
 
 ## Two apps, one desk — or each on its own
@@ -96,32 +96,17 @@ Used together: research → write and typeset here.
 
 Penwright also opens an existing Typst project or the bundled sample. **File → Import Markdown…** on the Mac turns one Markdown file into a new `.typ`.
 
-## Chat in the Mac app
+## AI via MCP (bring your own agent)
 
-With a [Cursor](https://cursor.com) account you can chat **inside Penwright**
-(**View → Toggle Chat**, `Cmd+J`). `@cursor/sdk` **1.5.2** runs in the Mac main process.
-Replies stream token by token and render as Markdown. **Summarize context** calls
-`agent.summarize()` and distinguishes a failed summary (transcript unchanged) from a
-trimmed fallback. A dropped connection shows “Reconnecting” instead of looking like thinking.
+Penwright deliberately has **no built-in vendor-locked chat**. Instead it ships a standalone
+**MCP server with 65 typed tools** so you can work with whichever AI host you already use:
+**Antigravity**, **Claude Desktop**, **Claude Code**, **Cursor IDE**, or **Codex**.
 
-Decisions go through the custom tool `ask_user`. The built-in `askQuestion` is rejected
-by the local SDK. The run waits until you answer in the chat.
-
-File tools read the project and keep writes in memory (`src/main/draftFs.ts`) until the
-run finishes successfully. `.git` is never written. The 65 MCP tools, design especially,
-still write immediately. On each chat open the app rewrites
-`.cursor/rules/penwright-chat.mdc`: manuscript via the file tools, design via MCP,
-decisions via `ask_user`, no shell. Project rules load (`settingSources: project`).
-The personal Cursor MCP config does not.
-
-Several chats per project, tabs and history, stored in `.penwright/cursor-agent/` so they
-travel with the folder. A follow-up typed while the agent is working waits for the
-next turn. The transcript stays put when you scroll up. There is no cloud agent, and
-the iPad host has no chat.
-
-Penwright stays free. Usage is billed to your Cursor plan. Without signing in, the editor,
-preview and export still work. Cursor IDE and Claude remain optional under
-**Help → MCP Connection…**.
+- Right-click any selection in Penwright → **Pin selection for AI (MCP)** so your agent can read the exact passage + design snapshot via `penwright_get_selection`.
+- `penwright_render_page` lets the agent inspect the actual compiled PDF pages visually.
+- Every design change goes through compile-verify + automatic rollback on error (`safeApply`).
+- Every external AI edit is automatically snapshotted under `penwright/ai-snapshots/` for 1-click undo inside Penwright.
+- Configure hosts anytime under **Help → MCP Connection…**.
 
 ## Features on the Mac
 
@@ -138,7 +123,7 @@ preview and export still work. Cursor IDE and Claude remain optional under
   preview on citation hover
 - Linked source libraries (**apROPos** or **Zotero**): a page on each citation (`@key[S. 12]`),
   PDFs opened directly via the `file` field in `references.bib` or `zotero.bib` without
-  copying them into `sources/`, and the in-app agent can search every paper in the project's
+  copying them into `sources/`, and connected MCP agents can search every paper in the project's
   `.bib` files (`penwright_search_sources`) as well as read `apropos-dossier.md`
 - Bilingual UI (English + German), switchable at runtime
 - Same suite surfaces as Sprechblatt and apROPos (desk, sidebar, white paper). Penwright’s focus colour is orange (`#c2410c`). Toolbar, start screen and sidebar use Lucide.
@@ -154,15 +139,15 @@ preview and export still work. Cursor IDE and Claude remain optional under
 **Export & AI**
 - PDF (what the preview shows), journal-grade DOCX, and HTML / magazine mini-site
 - Markdown import · Zotero `.bib` kept in step while the Mac app is running
-- **In-app chat** (Cursor account) plus MCP server (65 tools). On launch Penwright also
-  registers itself with **Cursor IDE** (`~/.cursor/mcp.json`); Claude Desktop and Claude
-  Code are optional. Same tools, no Penwright key, no time limit. `penwright_save_version`
-  writes a named chapter under `versions/`. Restore swaps it with the living file.
+- **MCP server (65 tools)** for Antigravity, Claude Desktop, Claude Code, Cursor IDE, and Codex.
+  On launch Penwright registers itself with `~/.cursor/mcp.json`; Claude Desktop and Claude
+  Code are configurable under **Help → MCP Connection…**. No Penwright key, no time limit.
+  `penwright_save_version` writes a named chapter under `versions/`. Restore swaps it with the living file.
 
 ## Tech stack
 
 Mac: Electron 41 · electron-vite 5 · Svelte 5 (runes) · TipTap / ProseMirror 3 · pdf.js ·
-bundled Typst 0.15.1 · `@cursor/sdk` (in-app agent)
+bundled Typst 0.15.1 · standalone MCP server (`@modelcontextprotocol/server`)
 
 iPad: Tauri 2 · the same Svelte editor · scoped folder access · in-process Typst 0.15.1 (offline)
 
@@ -202,7 +187,7 @@ plus additional permissions in [`LICENSE.md`](LICENSE.md). © René Jesser.
 |---|---|
 | **Run the app** for any purpose, including commercially — no key, no fee, no “personal vs business” question | **Distribute** Penwright (the app or this source) to anyone else |
 | **Read** the source, audit it, and **build it for your own use** | **Reuse this code** in another project, product, or competing editor |
-| Use every feature, including the MCP / in-app chat | Ship a fork, or copy modules out of this repo into yours |
+| Use every feature, including the MCP server | Ship a fork, or copy modules out of this repo into yours |
 
 The legal text is [`LICENSE.md`](LICENSE.md). Where this table and those terms disagree,
 the terms win.

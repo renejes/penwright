@@ -134,12 +134,12 @@ function createWindow(): void {
       menuItems.push({ type: 'separator' });
     }
 
-    // Marked text → composer chip. Pin is written on send, not here.
+    // Marked text → pin selection for external MCP agents (Antigravity, Claude, Cursor).
     if (params.selectionText && params.selectionText.trim().length > 0) {
-      const insertLabel = resolveDict(getLocale()).chat.insertIntoChat;
+      const pinLabel = resolveDict(getLocale()).app.pinSelectionForAi;
       menuItems.push({
-        label: insertLabel,
-        click: () => appState.mainWindow?.webContents.send('penwright', { type: 'insertIntoChat' }),
+        label: pinLabel,
+        click: () => appState.mainWindow?.webContents.send('penwright', { type: 'pinSelectionForAi' }),
       });
       menuItems.push({ type: 'separator' });
     }

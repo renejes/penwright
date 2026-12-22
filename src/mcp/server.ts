@@ -1999,20 +1999,20 @@ tool(
 );
 
 // ─── Tool: penwright_get_selection ─────────────────────
-// Reads the passage the user marked via Penwright's "Insert into Chat".
+// Reads the passage the user pinned via Penwright's "Pin selection for AI (MCP)".
 // Returns the passage + a snapshot of the current look so the agent can
 // design that exact spot in harmony with the document.
 
 tool(
   'penwright_get_selection',
-  'Return the passage the user marked in Penwright ("Insert into Chat"), with a snapshot of the current look. Call it when they ask you to design "this" or "here" — the anchorText + occurrence it returns go straight into the anchor-based tools. Says so plainly when nothing is marked. A chat turn with no mark is still a full request: design the whole document instead.',
+  'Return the passage the user pinned in Penwright ("Pin selection for AI (MCP)"), with a snapshot of the current look. Call it when they ask you to design "this" or "here" — the anchorText + occurrence it returns go straight into the anchor-based tools. Says so plainly when nothing is pinned. A request with no pin is still a full request: design the whole document instead.',
   async () => {
     if (!state.projectDir) {
       return { content: [{ type: 'text' as const, text: 'Error: No project set. Use penwright_set_project first.' }], isError: true };
     }
     const file = selectionJsonPath(state.projectDir);
     if (!fs.existsSync(file)) {
-      return { content: [{ type: 'text' as const, text: 'No selection pinned. The user can mark a passage in Penwright and right-click → "Insert into Chat" — or design the whole document instead (penwright_get_style, then apply_style / apply_palette / apply_layout / generate_layout; no selection needed).' }] };
+      return { content: [{ type: 'text' as const, text: 'No selection pinned. The user can mark a passage in Penwright and right-click → "Pin selection for AI (MCP)" — or design the whole document instead (penwright_get_style, then apply_style / apply_palette / apply_layout / generate_layout; no selection needed).' }] };
     }
     try {
       const pin = JSON.parse(fs.readFileSync(file, 'utf-8'));

@@ -36,8 +36,6 @@ Nicht-technisch, aber blockierend. Dort gepflegt, hier nur verlinkt, damit es ni
 ### 3. Finales QA
 
 - [ ] **Reale 100-Seiten-Thesis** plus Design-Fälle (Broschüre, CV, Magazin-Doppelseite).
-- [ ] **In-App-Chat E2E** mit Cursor-Konto (Tabs, History, Design-Änderung, Stopp).
-- [ ] **Packaged Spike** für `@cursor/sdk` Native-Binaries unter Notarisierung ([01-cursor-sdk-integration-plan.md](01-cursor-sdk-integration-plan.md) Phase 3).
 - [ ] Die im Handover §5 gelisteten **ungeprüften Ecken**: Document-Settings, Kapitel hinzufügen, Bild-Drag-and-Drop, Verlaufs-Hub, Attached Lists.
 
 ### 4. Schutzarbeit (erledigt am 2026-12-14)
@@ -68,7 +66,7 @@ Aus dem Guard-Audit der Session 48 — alle drei Lücken sind jetzt geschlossen 
 - [x] **Web-Export „Editorial Web Pack"** — Phasen 0/A/B/C/D/E, seit v0.10.0/v0.11.0 ausgeliefert. (Der Branch `feat/web-export` existiert noch, ist aber vollständig in `main` enthalten — `git log main..feat/web-export` ist leer. Die Notiz „nicht gemergt" stand seit v0.10.0 falsch in den Dokumenten.)
 - [x] **Print-Export** (Beschnitt, Schnittmarken, Bundzuwachs, dpi-Preflight) + 2-up-Vorschau + `spread-image`. [print-export-plan.md](done/print-export-plan.md).
 - [x] **Erste DOM-Testsuite** (`scripts/popup-dom-test.mts`, Gate-Glied `test:dom`) — schließt die Schicht, in der die schwerste Regression der Session 48 saß.
-- [x] **In-App-Chat** über `@cursor/sdk` (2026-08-21): Host im Main-Prozess, ChatPanel, Cursor-Login, Allowlist, projektlokale Tabs/History. [01-cursor-sdk-integration-plan.md](01-cursor-sdk-integration-plan.md). Packaged Spike bleibt offen (Punkt 3).
+- [x] **In-App-Cursor-Chat entfernt → MCP-first (2026-12-22):** `@cursor/sdk`, `cursorAgentHost`, `draftFs`, `ChatPanel` und Cursor-Login sauber aus App und Packaging entfernt; Rechtsklick → **Für KI markieren (MCP)** pinnt direkt für `penwright_get_selection` (Antigravity, Claude Desktop, Claude Code, Cursor). Kein `asarUnpack`/Native-SDK-Signier-Ballast mehr.
 - [x] **Einheitlicher Verlauf & Cleanup (2026-12-14):** Kapitelversionen, Auto-Backups und KI-Snapshots in **einer** Oberfläche im Projekt-Reiter (**Fassungen** | **Auto & KI**) gebündelt; `HistoryDialog.svelte` sowie ungenutzte Komponenten (`VersionDetail.svelte`, `MacOnlyNote.svelte`) und 4 tote CSS-Selektoren entfernt (`svelte-check`: 0 Fehler, 0 Warnungen).
 - [x] **Parser-Härtung (2026-12-14):** `splitIntoBlocks` / `scanLine` in `deserializer.ts` und `markupComments.ts` schützen jetzt gegen URLs (`http://`/`https://`) in `[...]`, halboffene Mathe-Intervalle (`$x in [0, 1)$`), einzeilige ```` ```...``` ````-Raw-Spans, verschachtelte `/* /* */ */`-Kommentare, mehrzeilige Strings und Inline-Code mit `//`.
 - [x] **Basic-Schreibergonomie (2026-12-14):** Verankertes Link-Popover (`Cmd+K`/Toolbar), mark-übergreifendes Suchen & Ersetzen (`Aa`/Ganzes Wort + Auswahl-Vorausfüllung), Dokumentstatistik mit Wortziel-Popover in der Statusleiste, bereinigtes HTML-Paste (`pasteClean.ts`) und typografische Kürzel (`-- ` → `– `, `...` → `…`). Bewusst ohne Fokus-Modus.

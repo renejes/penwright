@@ -27,7 +27,6 @@
   import McpConnectionDialog from './components/McpConnectionDialog.svelte';
   import OnboardingWizard from './components/OnboardingWizard.svelte';
   import LookStatus from './components/LookStatus.svelte';
-  import ChatPanel from './components/ChatPanel.svelte';
   import SectionLookEditor from './components/SectionLookEditor.svelte';
   import ResizeHandle from './components/ResizeHandle.svelte';
   import StartScreen from './components/StartScreen.svelte';
@@ -72,9 +71,6 @@
     onSidebarResize,
     startPreviewResize,
     onPreviewResize,
-    startChatResize,
-    onChatResize,
-    chatUi,
   } from './appState.svelte';
   import { handleMessage } from './messageHandler';
   import { setCommentMarks, type CommentMark } from '../editor/lib/commentDecorations';
@@ -249,12 +245,9 @@
     const snapshot = {
       showSidebar: panelState.showSidebar,
       showPreview: panelState.showPreview,
-      showChat: panelState.showChat,
       sidebarTab: panelState.sidebarTab,
       sidebarWidth: panelState.sidebarWidth,
       previewWidth: panelState.previewWidth,
-      chatWidth: panelState.chatWidth,
-      chatHeight: panelState.chatHeight,
     };
     clearTimeout(panelSaveTimer);
     panelSaveTimer = setTimeout(() => {
@@ -458,7 +451,7 @@
     window.addEventListener('keydown', handleGlobalKeydown);
     window.addEventListener('penwright:project-search-jump', handleProjectSearchJump as EventListener);
     window.addEventListener('penwright:add-comment', addCommentFromSelection as EventListener);
-    window.addEventListener('penwright:insert-into-chat', captureSelectionForChat as EventListener);
+    window.addEventListener('penwright:pin-selection-for-ai', pinSelectionForAi as EventListener);
     window.addEventListener('penwright:find-backlinks', handleFindBacklinks as EventListener);
     window.addEventListener('penwright:citation-hover', handleCitationHover as EventListener);
     window.addEventListener('penwright:open-reference-picker', handleOpenReferencePicker as EventListener);
@@ -522,15 +515,9 @@
           const s = stored as Record<string, unknown>;
           if (typeof s.showSidebar === 'boolean') panelState.showSidebar = s.showSidebar;
           if (typeof s.showPreview === 'boolean') panelState.showPreview = s.showPreview;
-          if (typeof s.showChat === 'boolean') panelState.showChat = s.showChat;
           if (typeof s.sidebarTab === 'string') panelState.sidebarTab = s.sidebarTab as typeof panelState.sidebarTab;
           if (typeof s.sidebarWidth === 'number') panelState.sidebarWidth = s.sidebarWidth;
           if (typeof s.previewWidth === 'number') panelState.previewWidth = s.previewWidth;
-          if (typeof s.chatWidth === 'number') panelState.chatWidth = s.chatWidth;
-          if (typeof s.chatHeight === 'number') panelState.chatHeight = s.chatHeight;
-          if (isIpadHost()) {
-            panelState.showChat = false;
-          }
         }
       });
 
@@ -769,10 +756,12 @@
     window.dispatchEvent(new CustomEvent('penwright:comment-created', { detail: created }));
   }
 
-  // ─── Insert into Chat ──────────────────────────
-  // Capture the selection as a composer chip (anchorText + occurrence). The
-  // pin is written on send so penwright_get_selection sees the same spot.
-  async function captureSelectionForChat() {
+  // ─── Pin Selection for External AI (MCP) ───────
+  // Captures the selection (anchorText + occurrence) and persists
+  // `.penwright/selection.json` immediately so external MCP hosts
+  // (Antigravity, Claude Desktop, Claude Code, Cursor) read it via
+  // `penwright_get_selection`.
+  async function pinSelectionForAi() {
     const editor = editorRef.current;
     if (!editor || !tabState.currentFile) {
       alert(t().app.openFileFirst);
@@ -782,7 +771,7 @@
     const { from } = state.selection;
     const selectionText = selectionOrWord(editor);
     if (!selectionText) {
-      alert(t().chat.selectTextToInsert);
+      alert(t().app.selectTextToPin);
       return;
     }
 
@@ -803,14 +792,20 @@
       return;
     }
 
-    chatUi.pendingAnchors.push({
+    const api = (window as unknown as {
+      electronAPI?: { invoke(channel: string, ...args: unknown[]): Promise<unknown> };
+    }).electronAPI;
+    const res = await api?.invoke('selection:pin', {
       file: toProjectRelPath(tabState.currentFile, projectDir),
       selectionText,
       anchorText,
       occurrence,
       nodeType,
-    });
-    panelState.showChat = true;
+    }) as { ok?: boolean; error?: string } | undefined;
+    if (res?.ok) {
+      uiState.banner = t().app.selectionPinnedForAi;
+      window.dispatchEvent(new CustomEvent('penwright:selection-changed'));
+    }
   }
 
   // Backlinks trigger: OutlinePanel hover-button or citation right-click
@@ -1158,11 +1153,6 @@
       e.preventDefault();
       panelState.showPreview = !panelState.showPreview;
     }
-    if (mod && !e.shiftKey && !e.altKey && (e.key === 'j' || e.key === 'J')) {
-      e.preventDefault();
-      if (isIpadHost()) { macOnlyHint = t().app.macOnly; return; }
-      panelState.showChat = !panelState.showChat;
-    }
     if (mod && e.altKey && (e.key === 'l' || e.key === 'L')) {
       e.preventDefault();
       handleOpenReferencePicker();
@@ -1301,7 +1291,7 @@
     window.removeEventListener('penwright:read-editor', readEditorForVersion);
     window.removeEventListener('penwright:project-search-jump', handleProjectSearchJump as EventListener);
     window.removeEventListener('penwright:add-comment', addCommentFromSelection as EventListener);
-    window.removeEventListener('penwright:insert-into-chat', captureSelectionForChat as EventListener);
+    window.removeEventListener('penwright:pin-selection-for-ai', pinSelectionForAi as EventListener);
     window.removeEventListener('penwright:find-backlinks', handleFindBacklinks as EventListener);
     window.removeEventListener('penwright:citation-hover', handleCitationHover as EventListener);
     window.removeEventListener('penwright:open-reference-picker', handleOpenReferencePicker as EventListener);
@@ -1501,33 +1491,6 @@
             <div class="editor" bind:this={editorElement}></div>
           </div>
         </div>
-
-        <div
-          class="panel-chat"
-          class:collapsed={!panelState.showChat || isIpadHost()}
-          style="height: {panelState.showChat && !isIpadHost() ? panelState.chatHeight : 0}px"
-        >
-          {#if panelState.showChat && !isIpadHost()}
-            <ResizeHandle
-              orientation="horizontal"
-              onResize={(delta) => {
-                if (resizeBase.chatHeight === 0) startChatResize();
-                onChatResize(delta);
-              }}
-            />
-          {/if}
-          {#if !isIpadHost()}
-          <ChatPanel
-            hasProject={hasFileOpen}
-            onOpenSettings={() => ipc.send({ type: 'requestSettings' })}
-            liveContent={() => {
-              const editor = editorRef.current;
-              if (!editor) return undefined;
-              return serializeTypstCached(editor.state.doc);
-            }}
-          />
-          {/if}
-        </div>
       </div>
 
       {#if hasFileOpen && panelState.showPreview}
@@ -1690,16 +1653,6 @@
         aria-pressed={panelState.showPreview}
       >
         {t().app.statusPreview}
-      </button>
-      <button
-        class="status-toggle"
-        class:active={panelState.showChat}
-        onclick={() => { if (isIpadHost()) { onMacOnly(); return; } panelState.showChat = !panelState.showChat; }}
-        title={isIpadHost() ? t().app.macOnly : 'Cmd+J'}
-        aria-label={t().app.toggleChat}
-        aria-pressed={panelState.showChat}
-      >
-        {t().app.statusChat}
       </button>
     </div>
     {#if hasFileOpen}
@@ -1952,25 +1905,6 @@
   }
 
   .workspace-center :global(.start-screen) {
-    flex: 1;
-    min-height: 0;
-  }
-
-  .panel-chat {
-    flex-shrink: 0;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    border-top: 1px solid var(--sidebar-border);
-    min-height: 0;
-    width: 100%;
-  }
-
-  .panel-chat.collapsed {
-    border-top: none;
-  }
-
-  .panel-chat :global(.chat-panel) {
     flex: 1;
     min-height: 0;
   }
